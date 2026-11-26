@@ -4,11 +4,8 @@ import { z } from 'zod'
 import { authorizeApi } from '@/lib/auth/api'
 import { writeAuditLog } from '@/lib/audit'
 import { readJson } from '@/lib/http/json'
-
-const centreSchema = z.object({
-  name: z.string().trim().min(2, 'Centre name is required').max(100),
-  branchId: z.string().uuid('Valid Branch ID is required'),
-}).strict()
+import { centreCreateSchema, centreUpdateWithIdSchema } from '@/lib/validation/centres'
+import { executeCentreUpdate } from './[id]/route'
 
 export async function GET(request: Request) {
   const auth = await authorizeApi('centres:view')
@@ -47,7 +44,7 @@ export async function POST(request: Request) {
   try {
     const body = await readJson(request)
     if (!body.success) return NextResponse.json({ error: 'Invalid JSON request body' }, { status: 400 })
-    const parsed = centreSchema.safeParse(body.value)
+    const parsed = centreCreateSchema.safeParse(body.value)
 
     if (!parsed.success) {
       return NextResponse.json(
@@ -76,4 +73,37 @@ export async function POST(request: Request) {
     console.error('Error creating centre:', error)
     return NextResponse.json({ error: 'Failed to create centre' }, { status: 500 })
   }
+}
+
+export async function PATCH(request: Request) {
+  const auth = await authorizeApi()
+  if (!auth.user) return auth.response
+
+  try {
+    const body = await readJson(request)
+    if (!body.success) return NextResponse.json({ error: 'Invalid JSON request body' }, { status: 400 })
+
+    const parsed = centreUpdateWithIdSchema.safeParse(body.value)
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? 'Invalid centre update data' },
+        { status: 400 }
+      )
+    }
+
+    const { id, ...data } = parsed.data
+    const result = await executeCentreUpdate(id, data, auth.user)
+    if (result.error) {
+      return NextResponse.json({ error: result.error }, { status: result.status })
+    }
+
+    return NextResponse.json({ centre: result.centre })
+  } catch (error) {
+    console.error('Error updating centre:', error)
+    return NextResponse.json({ error: 'Failed to update centre' }, { status: 500 })
+  }
+}
+
+export async function PUT(request: Request) {
+  return PATCH(request)
 }

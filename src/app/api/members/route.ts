@@ -7,16 +7,8 @@ import { nextDisplayNumber } from '@/lib/db/numbering'
 import { writeAuditLog } from '@/lib/audit'
 import { parsePagination } from '@/lib/http/query'
 import { readJson } from '@/lib/http/json'
-
-const memberCreateSchema = z.object({
-  fullName: z.string().trim().min(2, 'Full name must be at least 2 characters').max(100),
-  nic: z.string().trim().min(10, 'NIC must be valid').max(16),
-  phone: z.string().trim().max(32).optional().nullable(),
-  address: z.string().trim().max(500).optional().nullable(),
-  gender: z.enum(['MALE', 'FEMALE', 'OTHER']).optional().nullable(),
-  dateOfBirth: z.string().refine((value) => Number.isFinite(Date.parse(value)), 'Invalid date of birth').optional().nullable(),
-  centreId: z.string().uuid().optional().nullable(),
-}).strict()
+import { memberCreateSchema } from '@/lib/validation/members'
+import { executeMemberUpdate } from './[id]/route'
 
 export async function GET(request: Request) {
   const auth = await authorizeApi('members:view')
@@ -218,4 +210,33 @@ export async function POST(request: Request) {
     console.error('Error creating member:', error)
     return NextResponse.json({ error: 'Failed to create member' }, { status: 500 })
   }
+}
+
+export async function PATCH(request: Request) {
+  const auth = await authorizeApi('members:edit')
+  if (!auth.user) return auth.response
+
+  try {
+    const body = await readJson(request)
+    if (!body.success) return NextResponse.json({ error: 'Invalid JSON request body' }, { status: 400 })
+
+    const id = (body.value as any)?.id
+    if (!id || !z.string().uuid().safeParse(id).success) {
+      return NextResponse.json({ error: 'Valid Member ID is required' }, { status: 400 })
+    }
+
+    const result = await executeMemberUpdate(id, body.value, auth.user)
+    if (result.error) {
+      return NextResponse.json({ error: result.error }, { status: result.status })
+    }
+
+    return NextResponse.json({ member: result.member })
+  } catch (error) {
+    console.error('Error updating member:', error)
+    return NextResponse.json({ error: 'Failed to update member' }, { status: 500 })
+  }
+}
+
+export async function PUT(request: Request) {
+  return PATCH(request)
 }

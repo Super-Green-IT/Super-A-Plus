@@ -12,6 +12,9 @@ import {
   ArrowLeft,
   Layers,
   ChevronRight,
+  Pencil,
+  AlertCircle,
+  X,
 } from 'lucide-react'
 import { FormSection } from '@/components/ui/form-section'
 import { FieldRow } from '@/components/ui/field-row'
@@ -20,6 +23,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 interface Centre {
   id: string
   name: string
+  isActive?: boolean
+  branchId?: string
   _count?: { members: number }
 }
 
@@ -48,6 +53,16 @@ export default function BranchCentreSettingsPage() {
   const [selectedBranchId, setSelectedBranchId] = React.useState<string | null>(null)
   const [centreName, setCentreName] = React.useState('')
   const [savingCentre, setSavingCentre] = React.useState(false)
+
+  // Edit Centre Modal State
+  const [editingCentre, setEditingCentre] = React.useState<{
+    id: string
+    name: string
+    branchId: string
+    isActive: boolean
+  } | null>(null)
+  const [savingEditCentre, setSavingEditCentre] = React.useState(false)
+  const [editCentreError, setEditCentreError] = React.useState<string | null>(null)
 
   const fetchBranches = async () => {
     try {
@@ -112,6 +127,45 @@ export default function BranchCentreSettingsPage() {
       }
     } finally {
       setSavingCentre(false)
+    }
+  }
+
+  const handleOpenEditCentre = (centre: Centre, branchId: string) => {
+    setEditingCentre({
+      id: centre.id,
+      name: centre.name,
+      branchId: centre.branchId || branchId,
+      isActive: centre.isActive ?? true,
+    })
+    setEditCentreError(null)
+  }
+
+  const handleUpdateCentre = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingCentre || !editingCentre.name.trim()) return
+    try {
+      setSavingEditCentre(true)
+      setEditCentreError(null)
+      const res = await fetch(`/api/centres/${editingCentre.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: editingCentre.name.trim(),
+          branchId: editingCentre.branchId,
+          isActive: editingCentre.isActive,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        setEditCentreError(data.error || 'Failed to update centre')
+        return
+      }
+      setEditingCentre(null)
+      fetchBranches()
+    } catch (err: unknown) {
+      setEditCentreError(err instanceof Error ? err.message : 'An error occurred')
+    } finally {
+      setSavingEditCentre(false)
     }
   }
 
@@ -310,13 +364,24 @@ export default function BranchCentreSettingsPage() {
                             {centre._count?.members || 0} Registered Members
                           </div>
                         </div>
-                        <Link
-                          href={`/members?centreId=${centre.id}`}
-                          className="text-xs text-emerald-400 hover:text-emerald-300 font-medium"
-                          title="View Members in this Centre"
-                        >
-                          View &rarr;
-                        </Link>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditCentre(centre, branch.id)}
+                            className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2 py-1 text-xs font-medium text-slate-300 hover:bg-slate-700 hover:text-white transition-colors"
+                            title="Edit Centre"
+                          >
+                            <Pencil className="h-3 w-3" />
+                            Edit
+                          </button>
+                          <Link
+                            href={`/members?centreId=${centre.id}`}
+                            className="text-xs text-emerald-400 hover:text-emerald-300 font-medium"
+                            title="View Members in this Centre"
+                          >
+                            View &rarr;
+                          </Link>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -328,6 +393,125 @@ export default function BranchCentreSettingsPage() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Edit Centre Modal */}
+      {editingCentre && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md rounded-xl border border-slate-700 bg-slate-900 p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+              <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
+                <Pencil className="h-4 w-4 text-emerald-400" />
+                Edit Micro Centre
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingCentre(null)}
+                className="text-slate-400 hover:text-slate-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {editCentreError && (
+              <div className="mb-4 flex items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
+                <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+                <span>{editCentreError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleUpdateCentre} className="space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1">
+                  Centre Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editingCentre.name}
+                  onChange={(e) =>
+                    setEditingCentre({ ...editingCentre, name: e.target.value })
+                  }
+                  placeholder="e.g. Mahaweli Centre A"
+                  className="w-full rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1">
+                  Assigned Branch *
+                </label>
+                <select
+                  value={editingCentre.branchId}
+                  onChange={(e) =>
+                    setEditingCentre({ ...editingCentre, branchId: e.target.value })
+                  }
+                  className="w-full rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none"
+                >
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="border-t border-slate-800 pt-3">
+                <label className="block text-xs font-medium text-slate-300 mb-1">
+                  Centre Status
+                </label>
+                <div className="flex items-center gap-4 text-xs text-slate-300">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="centre-status"
+                      checked={editingCentre.isActive}
+                      onChange={() =>
+                        setEditingCentre({ ...editingCentre, isActive: true })
+                      }
+                      className="accent-emerald-500"
+                    />
+                    <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-400 border border-emerald-500/20">
+                      Active
+                    </span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="centre-status"
+                      checked={!editingCentre.isActive}
+                      onChange={() =>
+                        setEditingCentre({ ...editingCentre, isActive: false })
+                      }
+                      className="accent-rose-500"
+                    />
+                    <span className="inline-flex items-center gap-1 rounded bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-400 border border-slate-700">
+                      Inactive
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setEditingCentre(null)}
+                  disabled={savingEditCentre}
+                  className="rounded-md border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEditCentre}
+                  className="rounded-md bg-emerald-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+                >
+                  {savingEditCentre ? 'Saving...' : 'Update Centre'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>
