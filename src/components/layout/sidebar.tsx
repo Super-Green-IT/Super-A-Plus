@@ -1,5 +1,6 @@
 'use client'
 
+import { Fragment } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
@@ -96,7 +97,7 @@ export function Sidebar({ user, collapsed, onToggleCollapse, onCloseMobile, dark
               (pathname === other.href || pathname.startsWith(`${other.href}/`)))
 
           return (
-            <React.Fragment key={item.href}>
+            <Fragment key={item.href}>
               {maintenanceDivider && (
                 <div role="separator" className="mb-2 mt-4 border-t border-white/20 pt-3">
                   {!collapsed && <p className="px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-100/80">Under maintenance</p>}
@@ -131,7 +132,7 @@ export function Sidebar({ user, collapsed, onToggleCollapse, onCloseMobile, dark
                   {!collapsed && <span className="flex-1 truncate tracking-tight">{item.label}</span>}
                 </Link>
               )}
-            </React.Fragment>
+            </Fragment>
           )
         })}
 
