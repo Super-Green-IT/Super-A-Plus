@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { Sidebar } from './sidebar'
 import { Topbar } from './topbar'
 import { useAuth } from '@/components/providers/auth-provider'
-import { X } from 'lucide-react'
+import { AlertTriangle, X } from 'lucide-react'
 
 interface AppShellProps {
   children: React.ReactNode
@@ -104,7 +104,13 @@ export function AppShell({ children }: AppShellProps) {
           loggingOut={loggingOut}
         />
         <main className="min-w-0 flex-1 overflow-y-auto bg-background px-4 py-5 sm:px-7 sm:py-7 lg:px-9">
-          <div className="mx-auto max-w-[1440px]">{children}</div>
+          <div className="mx-auto max-w-[1440px]">
+            <div role="status" className="mb-5 flex items-start gap-2.5 border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-300/25 dark:bg-amber-300/10 dark:text-amber-100">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <p><span className="font-semibold">Temporary maintenance:</span> Only Branch Management and Employee Management are currently available.</p>
+            </div>
+            {children}
+          </div>
         </main>
       </div>
     </div>

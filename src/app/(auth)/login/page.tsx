@@ -34,7 +34,7 @@ export default function LoginPage() {
         return
       }
 
-      router.push('/')
+      router.push('/settings/branches')
       router.refresh()
     } catch (err: unknown) {
       if (err instanceof Error) {

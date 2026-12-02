@@ -26,6 +26,7 @@ export function Sidebar({ user, collapsed, onToggleCollapse, onCloseMobile, dark
   // Filter items based on user's role and permissions
   const filteredNavItems = navItems.filter((item) => {
     if (!user) return true
+    if (item.underMaintenance) return true
     if (user.role === 'ADMIN') return true
 
     if (item.allowedRoles && !item.allowedRoles.includes(user.role)) {
@@ -81,40 +82,56 @@ export function Sidebar({ user, collapsed, onToggleCollapse, onCloseMobile, dark
       <div className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
         {!collapsed && (
           <div className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/55">
-            Workspace
+            Available
           </div>
         )}
 
         {filteredNavItems.map((item) => {
           const Icon = item.icon
+          const maintenanceDivider = item.underMaintenance && !filteredNavItems.some(
+            (other) => other.underMaintenance && filteredNavItems.indexOf(other) < filteredNavItems.indexOf(item)
+          )
           const isActive = (pathname === item.href || (item.href !== '/' && pathname.startsWith(`${item.href}/`))) &&
             !filteredNavItems.some((other) => other.href !== item.href && other.href.startsWith(`${item.href}/`) &&
               (pathname === other.href || pathname.startsWith(`${other.href}/`)))
 
           return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={onCloseMobile}
-              title={collapsed ? item.label : undefined}
-              className={cn(
-                'group flex min-h-11 items-center gap-3 rounded-md px-3 py-2.5 text-[13px] font-medium transition-colors',
-                isActive
-                  ? 'bg-white/12 text-white border border-white/15'
-                  : 'text-white/75 hover:bg-white/8 hover:text-white',
-                collapsed && 'justify-center px-0'
+            <React.Fragment key={item.href}>
+              {maintenanceDivider && (
+                <div role="separator" className="mb-2 mt-4 border-t border-white/20 pt-3">
+                  {!collapsed && <p className="px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-100/80">Under maintenance</p>}
+                </div>
               )}
-            >
-              <Icon
-                className={cn(
-                  'h-4 w-4 shrink-0 transition-colors',
-                  isActive ? 'text-white' : 'text-white/65 group-hover:text-white'
-                )}
-              />
-              {!collapsed && (
-                <span className="flex-1 truncate tracking-tight">{item.label}</span>
+              {item.underMaintenance ? (
+                <div
+                  aria-disabled="true"
+                  title={collapsed ? `${item.label} — Under maintenance` : undefined}
+                  className={cn('flex min-h-11 items-center gap-3 rounded-md px-3 py-2.5 text-[13px] font-medium text-white/45', collapsed && 'justify-center px-0')}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  {!collapsed && <>
+                    <span className="flex-1 truncate tracking-tight">{item.label}</span>
+                    <span className="text-[11px] font-medium text-amber-100/70">Maintenance</span>
+                  </>}
+                </div>
+              ) : (
+                <Link
+                  href={item.href}
+                  onClick={onCloseMobile}
+                  title={collapsed ? item.label : undefined}
+                  className={cn(
+                    'group flex min-h-11 items-center gap-3 rounded-md px-3 py-2.5 text-[13px] font-medium transition-colors',
+                    isActive
+                      ? 'bg-white/12 text-white border border-white/15'
+                      : 'text-white/75 hover:bg-white/8 hover:text-white',
+                    collapsed && 'justify-center px-0'
+                  )}
+                >
+                  <Icon className={cn('h-4 w-4 shrink-0 transition-colors', isActive ? 'text-white' : 'text-white/65 group-hover:text-white')} />
+                  {!collapsed && <span className="flex-1 truncate tracking-tight">{item.label}</span>}
+                </Link>
               )}
-            </Link>
+            </React.Fragment>
           )
         })}
 
