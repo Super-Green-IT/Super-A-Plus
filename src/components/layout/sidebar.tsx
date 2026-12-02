@@ -23,10 +23,12 @@ interface SidebarProps {
 
 export function Sidebar({ user, collapsed, onToggleCollapse, onCloseMobile, darkMode, onToggleDarkMode, onLogout, loggingOut }: SidebarProps) {
   const pathname = usePathname()
+  const devBypass = user?.role === 'DEV' && process.env.NODE_ENV === 'development'
 
   // Filter items based on user's role and permissions
   const filteredNavItems = navItems.filter((item) => {
     if (!user) return true
+    if (devBypass) return true
     if (item.underMaintenance) return true
     if (user.role === 'ADMIN') return true
 
@@ -89,7 +91,8 @@ export function Sidebar({ user, collapsed, onToggleCollapse, onCloseMobile, dark
 
         {filteredNavItems.map((item) => {
           const Icon = item.icon
-          const maintenanceDivider = item.underMaintenance && !filteredNavItems.some(
+          const itemIsUnderMaintenance = item.underMaintenance && !devBypass
+          const maintenanceDivider = itemIsUnderMaintenance && !filteredNavItems.some(
             (other) => other.underMaintenance && filteredNavItems.indexOf(other) < filteredNavItems.indexOf(item)
           )
           const isActive = (pathname === item.href || (item.href !== '/' && pathname.startsWith(`${item.href}/`))) &&
@@ -103,7 +106,7 @@ export function Sidebar({ user, collapsed, onToggleCollapse, onCloseMobile, dark
                   {!collapsed && <p className="px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-100/80">Under maintenance</p>}
                 </div>
               )}
-              {item.underMaintenance ? (
+              {itemIsUnderMaintenance ? (
                 <div
                   aria-disabled="true"
                   title={collapsed ? `${item.label} — Under maintenance` : undefined}

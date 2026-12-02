@@ -9,7 +9,7 @@ import { readJson } from '@/lib/http/json'
 const userUpdateSchema = z.object({
   email: z.string().trim().email().max(254).optional(),
   fullName: z.string().trim().min(2).max(100).optional(),
-  role: z.enum(['ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'FIELD_OFFICER']).optional(),
+  role: z.enum(['DEV', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'FIELD_OFFICER']).optional(),
   branchId: z.string().uuid().nullable().optional(),
   isActive: z.boolean().optional(),
   password: z.string().min(12).max(72).refine((value) => Buffer.byteLength(value, 'utf8') <= 72, 'Password must not exceed 72 UTF-8 bytes').optional(),
@@ -44,6 +44,9 @@ export async function PATCH(
     )) return NextResponse.json({ error: 'Staff member not found in your branch' }, { status: 404 })
 
     const update = parsed.data
+    if (update.role === 'DEV' && process.env.NODE_ENV !== 'development') {
+      return NextResponse.json({ error: 'Developer accounts can only be assigned in development.' }, { status: 403 })
+    }
     const role = update.role ?? existing.role
     if (auth.user.role === 'BRANCH_MANAGER' && (
       (update.role !== undefined && !['ACCOUNTANT', 'FIELD_OFFICER'].includes(update.role)) ||

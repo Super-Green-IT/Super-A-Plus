@@ -38,6 +38,7 @@ const STATUS_CONFIG: Record<string, StatusConfig> = {
   WAIVED: { label: 'Waived', variant: 'outline', dotColor: 'bg-slate-400' },
 
   // Roles
+  DEV: { label: 'Developer', variant: 'info', dotColor: 'bg-sky-400' },
   ADMIN: { label: 'Admin', variant: 'info', dotColor: 'bg-sky-400' },
   BRANCH_MANAGER: { label: 'Manager', variant: 'success', dotColor: 'bg-emerald-400' },
   ACCOUNTANT: { label: 'Accountant', variant: 'warning', dotColor: 'bg-amber-400' },

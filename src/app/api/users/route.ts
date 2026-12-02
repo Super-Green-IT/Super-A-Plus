@@ -9,7 +9,7 @@ import { readJson } from '@/lib/http/json'
 const userSchema = z.object({
   email: z.string().trim().email().max(254),
   fullName: z.string().trim().min(2).max(100),
-  role: z.enum(['ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'FIELD_OFFICER']),
+  role: z.enum(['DEV', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'FIELD_OFFICER']),
   branchId: z.string().uuid(),
   password: z.string().min(12).max(72).refine((value) => Buffer.byteLength(value, 'utf8') <= 72, 'Password must not exceed 72 UTF-8 bytes'),
 }).strict()
@@ -56,6 +56,9 @@ export async function POST(request: Request) {
     }
 
     const { email, fullName, role, password } = parsed.data
+    if (role === 'DEV' && process.env.NODE_ENV !== 'development') {
+      return NextResponse.json({ error: 'Developer accounts can only be created in development.' }, { status: 403 })
+    }
     if (auth.user.role === 'BRANCH_MANAGER' && !['ACCOUNTANT', 'FIELD_OFFICER'].includes(role)) {
       return NextResponse.json({ error: 'Branch managers can add accountants and field officers only' }, { status: 403 })
     }

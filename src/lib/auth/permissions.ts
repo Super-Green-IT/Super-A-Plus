@@ -25,6 +25,19 @@ export type Permission =
   | 'audit:view'
 
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
+  DEV: [
+    'branches:view',
+    'centres:view',
+    'products:view',
+    'members:view',
+    'accounting:view',
+    'collections:view',
+    'loans:view',
+    'reports:view',
+    'users:view',
+    'team:view',
+    'audit:view',
+  ],
   ADMIN: [
     'loans:approve',
     'loans:disburse',
@@ -93,6 +106,9 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
 }
 
 export function hasPermission(role: Role, permission: Permission): boolean {
+  if (role === 'DEV') {
+    return process.env.NODE_ENV === 'development' && ROLE_PERMISSIONS.DEV.includes(permission)
+  }
   return ROLE_PERMISSIONS[role]?.includes(permission) ?? false
 }
 

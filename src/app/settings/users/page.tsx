@@ -18,6 +18,7 @@ interface StaffUser {
 interface Branch { id: string; name: string; isActive: boolean }
 
 const roles: { value: Role; label: string }[] = [
+  ...(process.env.NODE_ENV === 'development' ? [{ value: 'DEV' as Role, label: 'Developer (development only)' }] : []),
   { value: 'ADMIN', label: 'Administrator' },
   { value: 'BRANCH_MANAGER', label: 'Branch Manager' },
   { value: 'ACCOUNTANT', label: 'Accountant' },
@@ -45,6 +46,7 @@ export default function UserManagementPage() {
   const [saving, setSaving] = React.useState(false)
 
   const canManage = user?.role === 'ADMIN' || user?.role === 'BRANCH_MANAGER'
+  const canView = canManage || (user?.role === 'DEV' && process.env.NODE_ENV === 'development')
   const availableRoles = user?.role === 'ADMIN' ? roles : roles.filter((item) => ['ACCOUNTANT', 'FIELD_OFFICER'].includes(item.value))
 
   const loadTeam = React.useCallback(async () => {
@@ -66,11 +68,11 @@ export default function UserManagementPage() {
   }, [])
 
   React.useEffect(() => {
-    if (!authLoading && canManage) void loadTeam()
-  }, [authLoading, canManage, loadTeam])
+    if (!authLoading && canView) void loadTeam()
+  }, [authLoading, canView, loadTeam])
 
   if (authLoading) return <div aria-label="Loading team" className="h-40 animate-pulse border-y border-slate-200 dark:border-white/10" />
-  if (!canManage) {
+  if (!canView) {
     return <div className="border-y border-slate-200 bg-white p-8 text-center dark:border-white/10 dark:bg-[#202d25]">
       <ShieldCheck className="mx-auto h-8 w-8 text-slate-500 dark:text-slate-400" />
       <h1 className="mt-3 text-lg font-semibold text-slate-800 dark:text-slate-100">Management access required</h1>
@@ -156,16 +158,16 @@ export default function UserManagementPage() {
       <header className="flex flex-col gap-4  pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">Team management</h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{user?.role === 'ADMIN' ? 'Manage staff access across branches.' : 'Manage employees assigned to your branch.'}</p>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{user?.role === 'DEV' ? 'Development access is read-only.' : user?.role === 'ADMIN' ? 'Manage staff access across branches.' : 'Manage employees assigned to your branch.'}</p>
         </div>
-        <button type="button" onClick={openNewUser} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-[#274b38] px-4 text-sm font-medium text-white transition-colors hover:bg-[#396349] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
+        {canManage && <button type="button" onClick={openNewUser} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-[#274b38] px-4 text-sm font-medium text-white transition-colors hover:bg-[#396349] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
           <UserPlus className="h-4 w-4" /> Add employee
-        </button>
+        </button>}
       </header>
 
       {error && <p role="alert" className="border-y border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-300/20 dark:bg-rose-300/10 dark:text-rose-100">{error}</p>}
 
-      {formOpen && <form onSubmit={saveUser} className="border-y border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#202d25]">
+      {canManage && formOpen && <form onSubmit={saveUser} className="border-y border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#202d25]">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">{editing ? 'Edit employee' : 'Add employee'}</h2>
           <button type="button" onClick={() => setFormOpen(false)} aria-label="Close form" className="rounded p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-white/10"><X className="h-4 w-4" /></button>
@@ -220,17 +222,17 @@ export default function UserManagementPage() {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="bg-[#f5f4ed] text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-600 dark:bg-white/5 dark:text-slate-400"><tr><th className="px-4 py-3">Employee</th><th className="px-4 py-3">Role</th><th className="px-4 py-3">Branch</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Actions</th></tr></thead>
+            <thead className="bg-[#f5f4ed] text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-600 dark:bg-white/5 dark:text-slate-400"><tr><th className="px-4 py-3">Employee</th><th className="px-4 py-3">Role</th><th className="px-4 py-3">Branch</th><th className="px-4 py-3">Status</th>{canManage && <th className="px-4 py-3 text-right">Actions</th>}</tr></thead>
             <tbody className="divide-y divide-slate-100 dark:divide-white/10">
-              {loading ? <tr><td colSpan={5} className="px-4 py-12 text-center text-sm text-slate-500">Loading team…</td></tr> : visibleUsers.map((item) => (
+              {loading ? <tr><td colSpan={canManage ? 5 : 4} className="px-4 py-12 text-center text-sm text-slate-500">Loading team…</td></tr> : visibleUsers.map((item) => (
                 <tr key={item.id} className="text-slate-700 dark:text-slate-200">
                   <td className="px-4 py-3.5"><div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e4ece2] text-sm font-semibold text-[#274b38] dark:bg-emerald-300/10 dark:text-emerald-200"><UserRound className="h-4 w-4" /></span><span className="min-w-0"><span className="block font-medium text-slate-900 dark:text-slate-100">{item.fullName}</span><span className="block truncate text-xs text-slate-500 dark:text-slate-400">{item.email}</span></span></div></td>
                   <td className="px-4 py-3.5">{roles.find((entry) => entry.value === item.role)?.label ?? item.role}</td><td className="px-4 py-3.5">{item.branch?.name ?? 'Unassigned'}</td>
                   <td className="px-4 py-3.5"><span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${item.isActive ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-300/10 dark:text-emerald-200' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}><span className={`h-1.5 w-1.5 rounded-full ${item.isActive ? 'bg-emerald-600 dark:bg-emerald-300' : 'bg-slate-400'}`} />{item.isActive ? 'Active' : 'Inactive'}</span></td>
-                  <td className="px-4 py-3.5"><div className="flex justify-end gap-2"><button type="button" onClick={() => openEditUser(item)} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/5"><Pencil className="h-3.5 w-3.5" /> Edit</button><button type="button" onClick={() => void toggleActive(item)} className="h-9 rounded-md px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10">{item.isActive ? 'Deactivate' : 'Activate'}</button></div></td>
+                  {canManage && <td className="px-4 py-3.5"><div className="flex justify-end gap-2"><button type="button" onClick={() => openEditUser(item)} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/5"><Pencil className="h-3.5 w-3.5" /> Edit</button><button type="button" onClick={() => void toggleActive(item)} className="h-9 rounded-md px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10">{item.isActive ? 'Deactivate' : 'Activate'}</button></div></td>}
                 </tr>
               ))}
-              {!loading && visibleUsers.length === 0 && <tr><td colSpan={5} className="px-4 py-12 text-center text-sm text-slate-500 dark:text-slate-400">No employees match your search.</td></tr>}
+              {!loading && visibleUsers.length === 0 && <tr><td colSpan={canManage ? 5 : 4} className="px-4 py-12 text-center text-sm text-slate-500 dark:text-slate-400">No employees match your search.</td></tr>}
             </tbody>
           </table>
         </div>
