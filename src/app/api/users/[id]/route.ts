@@ -5,6 +5,7 @@ import { authorizeApi } from '@/lib/auth/api'
 import { hashPassword } from '@/lib/auth/password'
 import { writeAuditLog } from '@/lib/audit'
 import { readJson } from '@/lib/http/json'
+import { employeeApplicationSchema } from '@/lib/validation/employees'
 
 const userUpdateSchema = z.object({
   email: z.string().trim().email().max(254).optional(),
@@ -13,6 +14,7 @@ const userUpdateSchema = z.object({
   branchId: z.string().uuid().nullable().optional(),
   isActive: z.boolean().optional(),
   password: z.string().min(12).max(72).refine((value) => Buffer.byteLength(value, 'utf8') <= 72, 'Password must not exceed 72 UTF-8 bytes').optional(),
+  applicationData: employeeApplicationSchema.optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, 'Provide at least one field to update')
 
 export async function PATCH(
@@ -68,6 +70,7 @@ export async function PATCH(
       ...(update.role !== undefined ? { role: update.role } : {}),
       ...(update.branchId !== undefined ? { branchId: update.branchId } : {}),
       ...(update.isActive !== undefined ? { isActive: update.isActive } : {}),
+      ...(update.applicationData !== undefined ? { applicationData: update.applicationData } : {}),
       ...(update.password !== undefined ? { passwordHash: await hashPassword(update.password) } : {}),
       ...(update.password !== undefined ? { authVersion: { increment: 1 } } : {}),
     }

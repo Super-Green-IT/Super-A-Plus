@@ -3,7 +3,7 @@
 import * as React from 'react'
 import { Search, UserPlus, UserRound, Pencil, X, Check, ShieldCheck, Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '@/components/providers/auth-provider'
-import type { Role } from '@/types'
+import type { EmployeeApplicationData, EmployeeFamilyMember, EmployeeReferee, EmployeeWorkExperience, Role } from '@/types'
 
 interface StaffUser {
   id: string
@@ -12,6 +12,8 @@ interface StaffUser {
   role: Role
   branchId: string | null
   branch: { id: string; name: string } | null
+  applicationData: EmployeeApplicationData | null
+  photographUrl: string | null
   isActive: boolean
 }
 
@@ -27,6 +29,22 @@ const roles: { value: Role; label: string }[] = [
 
 const fieldClass = 'h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:border-white/15 dark:bg-[#1b2820] dark:text-slate-100'
 
+const emptyApplication = (): EmployeeApplicationData => ({
+  applicationType: '', joinDate: '', designation: '', nameWithInitials: '', permanentAddress: '', dateOfBirth: '',
+  maritalStatus: '', nicNo: '', mobileNo: '', bankName: '', bankBranch: '', accountNo: '', educationQualification: '',
+  workExperience: [], familyDetails: [], criminalConviction: '', criminalConvictionDetails: '', lifeThreat: '',
+  lifeThreatDetails: '', referees: [{ name: '', address: '', telephone: '' }, { name: '', address: '', telephone: '' }],
+  emergencyContactName: '', emergencyContactAddress: '', emergencyContactNicNo: '', emergencyContactMobile: '',
+  emergencyContactRelationship: '', applicantSignature: '', signatureDate: '', reportingOrder: '', reportingCode: '',
+  approvedByBranchManager: '', branchManagerSignSeal: '', approvedByRegionalManager: '', regionalManagerSignSeal: '',
+  approvedByGeneralManager: '', generalManagerSignSeal: '', hrManagerNotes: '',
+})
+
+const emptyExperience = (): EmployeeWorkExperience => ({ period: '', employer: '', position: '', reasonForLeaving: '' })
+const emptyFamilyMember = (): EmployeeFamilyMember => ({ name: '', nicNo: '', relation: '', contactNo: '' })
+const emptyReferee = (): EmployeeReferee => ({ name: '', address: '', telephone: '' })
+type ApplicationTextField = { [Field in keyof EmployeeApplicationData]: EmployeeApplicationData[Field] extends string ? Field : never }[keyof EmployeeApplicationData]
+
 export default function UserManagementPage() {
   const { user, loading: authLoading } = useAuth()
   const [staff, setStaff] = React.useState<StaffUser[]>([])
@@ -40,6 +58,9 @@ export default function UserManagementPage() {
   const [role, setRole] = React.useState<Role>('FIELD_OFFICER')
   const [branchId, setBranchId] = React.useState('')
   const [password, setPassword] = React.useState('')
+  const [applicationData, setApplicationData] = React.useState<EmployeeApplicationData>(emptyApplication)
+  const [photographFile, setPhotographFile] = React.useState<File | null>(null)
+  const [photographPreview, setPhotographPreview] = React.useState('')
   const [showPassword, setShowPassword] = React.useState(false)
   const [error, setError] = React.useState('')
   const [loading, setLoading] = React.useState(true)
@@ -93,6 +114,9 @@ export default function UserManagementPage() {
     setRole('FIELD_OFFICER')
     setBranchId(user?.branchId ?? branches[0]?.id ?? '')
     setPassword('')
+    setApplicationData(emptyApplication())
+    setPhotographFile(null)
+    setPhotographPreview('')
     setShowPassword(false)
     setError('')
     setFormOpen(true)
@@ -105,6 +129,16 @@ export default function UserManagementPage() {
     setRole(item.role)
     setBranchId(item.branchId ?? '')
     setPassword('')
+    const savedApplication = item.applicationData ?? emptyApplication()
+    setApplicationData({
+      ...emptyApplication(),
+      ...savedApplication,
+      workExperience: savedApplication.workExperience ?? [],
+      familyDetails: savedApplication.familyDetails ?? [],
+      referees: savedApplication.referees ?? [emptyReferee(), emptyReferee()],
+    })
+    setPhotographFile(null)
+    setPhotographPreview(item.photographUrl ?? '')
     setShowPassword(false)
     setError('')
     setFormOpen(true)
@@ -114,7 +148,9 @@ export default function UserManagementPage() {
     event.preventDefault()
     setSaving(true)
     setError('')
-    const payload: Record<string, string> = { fullName: name.trim(), email: email.trim(), role, branchId }
+    const payload: { fullName: string; email: string; role: Role; branchId: string; applicationData: EmployeeApplicationData; password?: string } = {
+      fullName: name.trim(), email: email.trim(), role, branchId, applicationData,
+    }
     if (password) payload.password = password
     if (!editing && !password) {
       setSaving(false)
@@ -129,6 +165,14 @@ export default function UserManagementPage() {
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Unable to save staff member')
+      const savedId = editing?.id ?? data.user?.id
+      if (photographFile && savedId) {
+        const photoForm = new FormData()
+        photoForm.append('file', photographFile)
+        const photoResponse = await fetch(`/api/users/${savedId}/photograph`, { method: 'POST', body: photoForm })
+        const photoData = await photoResponse.json()
+        if (!photoResponse.ok) throw new Error(photoData.error || 'Employee details saved, but the photograph could not be uploaded')
+      }
       setFormOpen(false)
       await loadTeam()
     } catch (saveError) {
@@ -136,6 +180,15 @@ export default function UserManagementPage() {
     } finally {
       setSaving(false)
     }
+  }
+
+  const updateApplicationField = <Field extends ApplicationTextField>(field: Field, value: EmployeeApplicationData[Field]) => {
+    setApplicationData((current) => ({ ...current, [field]: value }))
+  }
+
+  const setPhotograph = (file: File | undefined) => {
+    setPhotographFile(file ?? null)
+    setPhotographPreview(file ? URL.createObjectURL(file) : editing?.photographUrl ?? '')
   }
 
   const toggleActive = async (item: StaffUser) => {
@@ -158,7 +211,7 @@ export default function UserManagementPage() {
     <div className="space-y-6">
       <header className="flex flex-col gap-4  pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">Team management</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">Employee Management</h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{hasGlobalAccess ? 'Manage staff access across branches.' : 'Manage employees assigned to your branch.'}</p>
         </div>
         {canManage && <button type="button" onClick={openNewUser} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-[#274b38] px-4 text-sm font-medium text-white transition-colors hover:bg-[#396349] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
@@ -178,7 +231,112 @@ export default function UserManagementPage() {
           <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Email address<input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} className={fieldClass} autoComplete="email" /></label>
           <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Role<select value={role} onChange={(event) => setRole(event.target.value as Role)} className={fieldClass}>{availableRoles.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
           <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Branch<select required value={branchId} onChange={(event) => setBranchId(event.target.value)} disabled={!hasGlobalAccess} className={fieldClass}>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
-          <div className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 sm:col-span-2">
+          <div className="flex items-center gap-3 sm:col-span-2 lg:col-span-4">
+            {photographPreview ? <img src={photographPreview} alt="Employee photograph preview" className="h-16 w-16 rounded-md border border-slate-200 object-cover dark:border-white/15" /> : <span className="flex h-16 w-16 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-slate-500 dark:border-white/15 dark:bg-white/5"><UserRound className="h-6 w-6" /></span>}
+            <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Photograph (JPEG, PNG, WebP; up to 5 MB)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setPhotograph(event.target.files?.[0])} className="block max-w-full text-xs file:mr-3 file:min-h-10 file:rounded-md file:border-0 file:bg-emerald-800 file:px-3 file:font-medium file:text-white" /></label>
+          </div>
+        </div>
+
+        <div className="mt-5 space-y-2">
+          <details open className="border-y border-slate-200 dark:border-white/10">
+            <summary className="cursor-pointer px-1 py-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Application and personal details</summary>
+            <div className="grid gap-4 border-t border-slate-200 py-4 sm:grid-cols-2 lg:grid-cols-3 dark:border-white/10">
+              <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Application type<select value={applicationData.applicationType} onChange={(event) => updateApplicationField('applicationType', event.target.value as EmployeeApplicationData['applicationType'])} className={fieldClass}><option value="">Select</option><option value="NEW_REQUIREMENT">New Requirement</option><option value="REJOIN">Re-Join</option></select></label>
+              <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Join date<input type="date" value={applicationData.joinDate} onChange={(event) => updateApplicationField('joinDate', event.target.value)} className={fieldClass} /></label>
+              <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Designation<input value={applicationData.designation} onChange={(event) => updateApplicationField('designation', event.target.value)} className={fieldClass} /></label>
+              <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Name with initials<input value={applicationData.nameWithInitials} onChange={(event) => updateApplicationField('nameWithInitials', event.target.value)} className={fieldClass} /></label>
+              <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Date of birth<input type="date" value={applicationData.dateOfBirth} onChange={(event) => updateApplicationField('dateOfBirth', event.target.value)} className={fieldClass} /></label>
+              <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Marital status<input value={applicationData.maritalStatus} onChange={(event) => updateApplicationField('maritalStatus', event.target.value)} className={fieldClass} /></label>
+              <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">NIC number<input value={applicationData.nicNo} onChange={(event) => updateApplicationField('nicNo', event.target.value)} className={fieldClass} /></label>
+              <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Mobile number<input type="tel" value={applicationData.mobileNo} onChange={(event) => updateApplicationField('mobileNo', event.target.value)} className={fieldClass} /></label>
+              <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 sm:col-span-2 lg:col-span-3">Permanent address<textarea value={applicationData.permanentAddress} onChange={(event) => updateApplicationField('permanentAddress', event.target.value)} rows={2} className={`${fieldClass} h-auto py-2`} /></label>
+              <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Bank<input value={applicationData.bankName} onChange={(event) => updateApplicationField('bankName', event.target.value)} className={fieldClass} /></label>
+              <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Bank branch<input value={applicationData.bankBranch} onChange={(event) => updateApplicationField('bankBranch', event.target.value)} className={fieldClass} /></label>
+              <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Account number (not a join account)<input value={applicationData.accountNo} onChange={(event) => updateApplicationField('accountNo', event.target.value)} className={fieldClass} /></label>
+              <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 sm:col-span-2 lg:col-span-3">Education qualification (O/L, A/L, etc.)<textarea value={applicationData.educationQualification} onChange={(event) => updateApplicationField('educationQualification', event.target.value)} rows={2} className={`${fieldClass} h-auto py-2`} /></label>
+            </div>
+          </details>
+
+          <details className="border-y border-slate-200 dark:border-white/10">
+            <summary className="cursor-pointer px-1 py-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Work experience</summary>
+            <div className="space-y-3 border-t border-slate-200 py-4 dark:border-white/10">
+              {applicationData.workExperience.map((experience, index) => <div key={index} className="grid gap-3 rounded-md bg-slate-50 p-3 sm:grid-cols-2 lg:grid-cols-4 dark:bg-white/5">
+                <label className="space-y-1 text-xs font-medium">Period<input value={experience.period} onChange={(event) => setApplicationData((current) => ({ ...current, workExperience: current.workExperience.map((row, rowIndex) => rowIndex === index ? { ...row, period: event.target.value } : row) }))} className={fieldClass} /></label>
+                <label className="space-y-1 text-xs font-medium">Employer<input value={experience.employer} onChange={(event) => setApplicationData((current) => ({ ...current, workExperience: current.workExperience.map((row, rowIndex) => rowIndex === index ? { ...row, employer: event.target.value } : row) }))} className={fieldClass} /></label>
+                <label className="space-y-1 text-xs font-medium">Position held<input value={experience.position} onChange={(event) => setApplicationData((current) => ({ ...current, workExperience: current.workExperience.map((row, rowIndex) => rowIndex === index ? { ...row, position: event.target.value } : row) }))} className={fieldClass} /></label>
+                <label className="space-y-1 text-xs font-medium">Reason for leaving<input value={experience.reasonForLeaving} onChange={(event) => setApplicationData((current) => ({ ...current, workExperience: current.workExperience.map((row, rowIndex) => rowIndex === index ? { ...row, reasonForLeaving: event.target.value } : row) }))} className={fieldClass} /></label>
+                <button type="button" onClick={() => setApplicationData((current) => ({ ...current, workExperience: current.workExperience.filter((_, rowIndex) => rowIndex !== index) }))} className="min-h-9 justify-self-start rounded-md px-2 text-xs text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-300/10">Remove row</button>
+              </div>)}
+              <button type="button" disabled={applicationData.workExperience.length >= 10} onClick={() => setApplicationData((current) => ({ ...current, workExperience: [...current.workExperience, emptyExperience()] }))} className="min-h-10 rounded-md border border-slate-300 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/5">Add work experience</button>
+            </div>
+          </details>
+
+          <details className="border-y border-slate-200 dark:border-white/10">
+            <summary className="cursor-pointer px-1 py-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Family details</summary>
+            <div className="space-y-3 border-t border-slate-200 py-4 dark:border-white/10">
+              {applicationData.familyDetails.map((member, index) => <div key={index} className="grid gap-3 rounded-md bg-slate-50 p-3 sm:grid-cols-2 lg:grid-cols-4 dark:bg-white/5">
+                <label className="space-y-1 text-xs font-medium">Name<input value={member.name} onChange={(event) => setApplicationData((current) => ({ ...current, familyDetails: current.familyDetails.map((row, rowIndex) => rowIndex === index ? { ...row, name: event.target.value } : row) }))} className={fieldClass} /></label>
+                <label className="space-y-1 text-xs font-medium">NIC number<input value={member.nicNo} onChange={(event) => setApplicationData((current) => ({ ...current, familyDetails: current.familyDetails.map((row, rowIndex) => rowIndex === index ? { ...row, nicNo: event.target.value } : row) }))} className={fieldClass} /></label>
+                <label className="space-y-1 text-xs font-medium">Relation<input value={member.relation} onChange={(event) => setApplicationData((current) => ({ ...current, familyDetails: current.familyDetails.map((row, rowIndex) => rowIndex === index ? { ...row, relation: event.target.value } : row) }))} className={fieldClass} /></label>
+                <label className="space-y-1 text-xs font-medium">Contact number<input value={member.contactNo} onChange={(event) => setApplicationData((current) => ({ ...current, familyDetails: current.familyDetails.map((row, rowIndex) => rowIndex === index ? { ...row, contactNo: event.target.value } : row) }))} className={fieldClass} /></label>
+                <button type="button" onClick={() => setApplicationData((current) => ({ ...current, familyDetails: current.familyDetails.filter((_, rowIndex) => rowIndex !== index) }))} className="min-h-9 justify-self-start rounded-md px-2 text-xs text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-300/10">Remove row</button>
+              </div>)}
+              <button type="button" disabled={applicationData.familyDetails.length >= 20} onClick={() => setApplicationData((current) => ({ ...current, familyDetails: [...current.familyDetails, emptyFamilyMember()] }))} className="min-h-10 rounded-md border border-slate-300 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/5">Add family member</button>
+            </div>
+          </details>
+
+          <details className="border-y border-slate-200 dark:border-white/10">
+            <summary className="cursor-pointer px-1 py-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Other information</summary>
+            <div className="grid gap-4 border-t border-slate-200 py-4 sm:grid-cols-2 dark:border-white/10">
+              <label className="space-y-1.5 text-xs font-medium">Convicted of a criminal offence in a court?<select value={applicationData.criminalConviction} onChange={(event) => updateApplicationField('criminalConviction', event.target.value as EmployeeApplicationData['criminalConviction'])} className={fieldClass}><option value="">Select</option><option value="YES">Yes</option><option value="NO">No</option></select></label>
+              <label className="space-y-1.5 text-xs font-medium">Details<textarea value={applicationData.criminalConvictionDetails} onChange={(event) => updateApplicationField('criminalConvictionDetails', event.target.value)} rows={2} className={`${fieldClass} h-auto py-2`} /></label>
+              <label className="space-y-1.5 text-xs font-medium">Any kind of threat on your life?<select value={applicationData.lifeThreat} onChange={(event) => updateApplicationField('lifeThreat', event.target.value as EmployeeApplicationData['lifeThreat'])} className={fieldClass}><option value="">Select</option><option value="YES">Yes</option><option value="NO">No</option></select></label>
+              <label className="space-y-1.5 text-xs font-medium">Details<textarea value={applicationData.lifeThreatDetails} onChange={(event) => updateApplicationField('lifeThreatDetails', event.target.value)} rows={2} className={`${fieldClass} h-auto py-2`} /></label>
+            </div>
+          </details>
+
+          <details className="border-y border-slate-200 dark:border-white/10">
+            <summary className="cursor-pointer px-1 py-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Non-related referees</summary>
+            <div className="grid gap-4 border-t border-slate-200 py-4 md:grid-cols-2 dark:border-white/10">
+              {applicationData.referees.map((referee, index) => <div key={index} className="space-y-3 rounded-md bg-slate-50 p-3 dark:bg-white/5">
+                <h4 className="text-sm font-medium text-slate-800 dark:text-slate-100">Referee {index + 1}</h4>
+                <label className="block space-y-1 text-xs font-medium">Name<input value={referee.name} onChange={(event) => setApplicationData((current) => ({ ...current, referees: current.referees.map((row, rowIndex) => rowIndex === index ? { ...row, name: event.target.value } : row) }))} className={fieldClass} /></label>
+                <label className="block space-y-1 text-xs font-medium">Address<textarea value={referee.address} onChange={(event) => setApplicationData((current) => ({ ...current, referees: current.referees.map((row, rowIndex) => rowIndex === index ? { ...row, address: event.target.value } : row) }))} rows={2} className={`${fieldClass} h-auto py-2`} /></label>
+                <label className="block space-y-1 text-xs font-medium">Telephone number<input type="tel" value={referee.telephone} onChange={(event) => setApplicationData((current) => ({ ...current, referees: current.referees.map((row, rowIndex) => rowIndex === index ? { ...row, telephone: event.target.value } : row) }))} className={fieldClass} /></label>
+              </div>)}
+            </div>
+          </details>
+
+          <details className="border-y border-slate-200 dark:border-white/10">
+            <summary className="cursor-pointer px-1 py-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Emergency contact and declaration</summary>
+            <div className="grid gap-4 border-t border-slate-200 py-4 sm:grid-cols-2 lg:grid-cols-3 dark:border-white/10">
+              <label className="space-y-1.5 text-xs font-medium">Emergency contact full name<input value={applicationData.emergencyContactName} onChange={(event) => updateApplicationField('emergencyContactName', event.target.value)} className={fieldClass} /></label>
+              <label className="space-y-1.5 text-xs font-medium">Relationship<input value={applicationData.emergencyContactRelationship} onChange={(event) => updateApplicationField('emergencyContactRelationship', event.target.value)} className={fieldClass} /></label>
+              <label className="space-y-1.5 text-xs font-medium">NIC number<input value={applicationData.emergencyContactNicNo} onChange={(event) => updateApplicationField('emergencyContactNicNo', event.target.value)} className={fieldClass} /></label>
+              <label className="space-y-1.5 text-xs font-medium">Mobile number<input type="tel" value={applicationData.emergencyContactMobile} onChange={(event) => updateApplicationField('emergencyContactMobile', event.target.value)} className={fieldClass} /></label>
+              <label className="space-y-1.5 text-xs font-medium sm:col-span-2">Address<textarea value={applicationData.emergencyContactAddress} onChange={(event) => updateApplicationField('emergencyContactAddress', event.target.value)} rows={2} className={`${fieldClass} h-auto py-2`} /></label>
+              <label className="space-y-1.5 text-xs font-medium">Applicant signature (type full name)<input value={applicationData.applicantSignature} onChange={(event) => updateApplicationField('applicantSignature', event.target.value)} className={fieldClass} /></label>
+              <label className="space-y-1.5 text-xs font-medium">Signature date<input type="date" value={applicationData.signatureDate} onChange={(event) => updateApplicationField('signatureDate', event.target.value)} className={fieldClass} /></label>
+            </div>
+          </details>
+
+          <details className="border-y border-slate-200 dark:border-white/10">
+            <summary className="cursor-pointer px-1 py-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Office use only</summary>
+            <div className="grid gap-4 border-t border-slate-200 py-4 sm:grid-cols-2 lg:grid-cols-3 dark:border-white/10">
+              <label className="space-y-1.5 text-xs font-medium">Reporting order<input value={applicationData.reportingOrder} onChange={(event) => updateApplicationField('reportingOrder', event.target.value)} className={fieldClass} placeholder="COO, GM, AGM, ZM, RM, BM, TL" /></label>
+              <label className="space-y-1.5 text-xs font-medium">Reporting code<input value={applicationData.reportingCode} onChange={(event) => updateApplicationField('reportingCode', event.target.value)} className={fieldClass} /></label>
+              <label className="space-y-1.5 text-xs font-medium">Approved by BM<input value={applicationData.approvedByBranchManager} onChange={(event) => updateApplicationField('approvedByBranchManager', event.target.value)} className={fieldClass} /></label>
+              <label className="space-y-1.5 text-xs font-medium">BM signature / seal<input value={applicationData.branchManagerSignSeal} onChange={(event) => updateApplicationField('branchManagerSignSeal', event.target.value)} className={fieldClass} /></label>
+              <label className="space-y-1.5 text-xs font-medium">Approved by RM / ZM<input value={applicationData.approvedByRegionalManager} onChange={(event) => updateApplicationField('approvedByRegionalManager', event.target.value)} className={fieldClass} /></label>
+              <label className="space-y-1.5 text-xs font-medium">RM / ZM signature / seal<input value={applicationData.regionalManagerSignSeal} onChange={(event) => updateApplicationField('regionalManagerSignSeal', event.target.value)} className={fieldClass} /></label>
+              <label className="space-y-1.5 text-xs font-medium">Approved by GM / AGM<input value={applicationData.approvedByGeneralManager} onChange={(event) => updateApplicationField('approvedByGeneralManager', event.target.value)} className={fieldClass} /></label>
+              <label className="space-y-1.5 text-xs font-medium">GM / AGM signature / seal<input value={applicationData.generalManagerSignSeal} onChange={(event) => updateApplicationField('generalManagerSignSeal', event.target.value)} className={fieldClass} /></label>
+              <label className="space-y-1.5 text-xs font-medium sm:col-span-2 lg:col-span-3">HR Manager notes<textarea value={applicationData.hrManagerNotes} onChange={(event) => updateApplicationField('hrManagerNotes', event.target.value)} rows={3} className={`${fieldClass} h-auto py-2`} /></label>
+            </div>
+          </details>
+        </div>
+
+          <div className="mt-5 max-w-md space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
             <label htmlFor="user-password-input" className="block">
               {editing ? 'Reset password (optional)' : 'Initial password'}
             </label>
@@ -209,7 +367,6 @@ export default function UserManagementPage() {
               </button>
             </div>
           </div>
-        </div>
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" onClick={() => setFormOpen(false)} className="min-h-10 rounded-md border border-slate-300 px-4 text-sm text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/5">Cancel</button>
           <button type="submit" disabled={saving} className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#274b38] px-4 text-sm font-medium text-white hover:bg-[#396349] disabled:opacity-60"><Check className="h-4 w-4" />{saving ? 'Saving…' : editing ? 'Save changes' : 'Add employee'}</button>
@@ -227,7 +384,7 @@ export default function UserManagementPage() {
             <tbody className="divide-y divide-slate-100 dark:divide-white/10">
               {loading ? <tr><td colSpan={canManage ? 5 : 4} className="px-4 py-12 text-center text-sm text-slate-500">Loading team…</td></tr> : visibleUsers.map((item) => (
                 <tr key={item.id} className="text-slate-700 dark:text-slate-200">
-                  <td className="px-4 py-3.5"><div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e4ece2] text-sm font-semibold text-[#274b38] dark:bg-emerald-300/10 dark:text-emerald-200"><UserRound className="h-4 w-4" /></span><span className="min-w-0"><span className="block font-medium text-slate-900 dark:text-slate-100">{item.fullName}</span><span className="block truncate text-xs text-slate-500 dark:text-slate-400">{item.email}</span></span></div></td>
+                  <td className="px-4 py-3.5"><div className="flex items-center gap-3">{item.photographUrl ? <img src={item.photographUrl} alt="" className="h-9 w-9 rounded-full border border-slate-200 object-cover dark:border-white/10" /> : <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e4ece2] text-sm font-semibold text-[#274b38] dark:bg-emerald-300/10 dark:text-emerald-200"><UserRound className="h-4 w-4" /></span>}<span className="min-w-0"><span className="block font-medium text-slate-900 dark:text-slate-100">{item.fullName}</span><span className="block truncate text-xs text-slate-500 dark:text-slate-400">{item.email}</span></span></div></td>
                   <td className="px-4 py-3.5">{roles.find((entry) => entry.value === item.role)?.label ?? item.role}</td><td className="px-4 py-3.5">{item.branch?.name ?? 'Unassigned'}</td>
                   <td className="px-4 py-3.5"><span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${item.isActive ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-300/10 dark:text-emerald-200' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}><span className={`h-1.5 w-1.5 rounded-full ${item.isActive ? 'bg-emerald-600 dark:bg-emerald-300' : 'bg-slate-400'}`} />{item.isActive ? 'Active' : 'Inactive'}</span></td>
                   {canManage && <td className="px-4 py-3.5"><div className="flex justify-end gap-2"><button type="button" onClick={() => openEditUser(item)} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/5"><Pencil className="h-3.5 w-3.5" /> Edit</button><button type="button" onClick={() => void toggleActive(item)} className="h-9 rounded-md px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10">{item.isActive ? 'Deactivate' : 'Activate'}</button></div></td>}

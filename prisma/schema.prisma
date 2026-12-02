@@ -78,6 +78,8 @@ model UserProfile {
   role         Role
   branchId     String?  @db.Uuid
   branch       Branch?  @relation(fields: [branchId], references: [id])
+  applicationData Json?
+  photographPath  String?
   isActive     Boolean  @default(true)
   authVersion  Int      @default(0)
   createdAt    DateTime @default(now())

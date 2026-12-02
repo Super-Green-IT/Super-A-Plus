@@ -5,6 +5,7 @@ import { authorizeApi } from '@/lib/auth/api'
 import { hashPassword } from '@/lib/auth/password'
 import { writeAuditLog } from '@/lib/audit'
 import { readJson } from '@/lib/http/json'
+import { employeeApplicationSchema } from '@/lib/validation/employees'
 
 const userSchema = z.object({
   email: z.string().trim().email().max(254),
@@ -12,6 +13,7 @@ const userSchema = z.object({
   role: z.enum(['DEV', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'FIELD_OFFICER']),
   branchId: z.string().uuid(),
   password: z.string().min(12).max(72).refine((value) => Buffer.byteLength(value, 'utf8') <= 72, 'Password must not exceed 72 UTF-8 bytes'),
+  applicationData: employeeApplicationSchema.optional(),
 }).strict()
 
 export async function GET() {
@@ -29,6 +31,8 @@ export async function GET() {
         fullName: true,
         role: true,
         branchId: true,
+        applicationData: true,
+        photographPath: true,
         branch: { select: { id: true, name: true } },
         isActive: true,
         createdAt: true,
@@ -36,7 +40,10 @@ export async function GET() {
       },
       orderBy: [{ fullName: 'asc' }, { email: 'asc' }],
     })
-    return NextResponse.json({ users })
+    return NextResponse.json({ users: users.map(({ photographPath, ...employee }) => ({
+      ...employee,
+      photographUrl: photographPath ? `/api/users/${employee.id}/photograph` : null,
+    })) })
   } catch (error) {
     console.error('Error fetching users:', error)
     return NextResponse.json({ error: 'Failed to fetch users' }, { status: 500 })
@@ -72,7 +79,7 @@ export async function POST(request: Request) {
     const passwordHash = await hashPassword(password)
     const user = await prisma.$transaction(async (tx) => {
       const created = await tx.userProfile.create({
-        data: { email: email.toLowerCase(), fullName, role, branchId, passwordHash },
+        data: { email: email.toLowerCase(), fullName, role, branchId, passwordHash, applicationData: parsed.data.applicationData },
         select: { id: true, email: true, fullName: true, role: true, branchId: true, isActive: true },
       })
       await writeAuditLog(tx, {
