@@ -16,6 +16,7 @@ datasource db {
 // ─── Enums ──────────────────────────────────────────────────
 
 enum Role {
+  DEV
   ADMIN
   BRANCH_MANAGER
   ACCOUNTANT
