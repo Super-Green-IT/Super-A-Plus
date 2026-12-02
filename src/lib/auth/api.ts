@@ -15,15 +15,18 @@ export async function authorizeApi(permission?: Permission): Promise<ApiAuthoriz
     return { response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
   }
 
-  if (user.role !== 'ADMIN' && !user.branchId) {
+  // DEV receives the same full app access as ADMIN while retaining its own role in sessions.
+  const authorizedUser = user.role === 'DEV' ? { ...user, role: 'ADMIN' as const } : user
+
+  if (authorizedUser.role !== 'ADMIN' && !authorizedUser.branchId) {
     return { response: NextResponse.json({ error: 'No branch is assigned to this account' }, { status: 403 }) }
   }
 
-  if (permission && !hasPermission(user.role, permission)) {
+  if (permission && !hasPermission(authorizedUser.role, permission)) {
     return { response: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
   }
 
-  return { user }
+  return { user: authorizedUser }
 }
 
 export function branchScope(user: SessionUser): { branchId?: string } {

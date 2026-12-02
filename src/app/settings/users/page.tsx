@@ -45,9 +45,10 @@ export default function UserManagementPage() {
   const [loading, setLoading] = React.useState(true)
   const [saving, setSaving] = React.useState(false)
 
-  const canManage = user?.role === 'ADMIN' || user?.role === 'BRANCH_MANAGER'
-  const canView = canManage || (user?.role === 'DEV' && process.env.NODE_ENV === 'development')
-  const availableRoles = user?.role === 'ADMIN' ? roles : roles.filter((item) => ['ACCOUNTANT', 'FIELD_OFFICER'].includes(item.value))
+  const canManage = user?.role === 'ADMIN' || user?.role === 'BRANCH_MANAGER' || user?.role === 'DEV'
+  const canView = canManage
+  const hasGlobalAccess = user?.role === 'ADMIN' || user?.role === 'DEV'
+  const availableRoles = hasGlobalAccess ? roles : roles.filter((item) => ['ACCOUNTANT', 'FIELD_OFFICER'].includes(item.value))
 
   const loadTeam = React.useCallback(async () => {
     setLoading(true)
@@ -158,7 +159,7 @@ export default function UserManagementPage() {
       <header className="flex flex-col gap-4  pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">Team management</h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{user?.role === 'DEV' ? 'Development access is read-only.' : user?.role === 'ADMIN' ? 'Manage staff access across branches.' : 'Manage employees assigned to your branch.'}</p>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{hasGlobalAccess ? 'Manage staff access across branches.' : 'Manage employees assigned to your branch.'}</p>
         </div>
         {canManage && <button type="button" onClick={openNewUser} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-[#274b38] px-4 text-sm font-medium text-white transition-colors hover:bg-[#396349] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
           <UserPlus className="h-4 w-4" /> Add employee
@@ -176,7 +177,7 @@ export default function UserManagementPage() {
           <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Full name<input required value={name} onChange={(event) => setName(event.target.value)} className={fieldClass} autoComplete="name" /></label>
           <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Email address<input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} className={fieldClass} autoComplete="email" /></label>
           <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Role<select value={role} onChange={(event) => setRole(event.target.value as Role)} className={fieldClass}>{availableRoles.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
-          <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Branch<select required value={branchId} onChange={(event) => setBranchId(event.target.value)} disabled={user?.role !== 'ADMIN'} className={fieldClass}>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
+          <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Branch<select required value={branchId} onChange={(event) => setBranchId(event.target.value)} disabled={!hasGlobalAccess} className={fieldClass}>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
           <div className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 sm:col-span-2">
             <label htmlFor="user-password-input" className="block">
               {editing ? 'Reset password (optional)' : 'Initial password'}

@@ -44,7 +44,7 @@ export async function PATCH(
     )) return NextResponse.json({ error: 'Staff member not found in your branch' }, { status: 404 })
 
     const update = parsed.data
-    if (update.role === 'DEV' && process.env.NODE_ENV !== 'development') {
+    if (update.role === 'DEV' && existing.role !== 'DEV' && process.env.NODE_ENV !== 'development') {
       return NextResponse.json({ error: 'Developer accounts can only be assigned in development.' }, { status: 403 })
     }
     const role = update.role ?? existing.role
@@ -58,7 +58,7 @@ export async function PATCH(
       const branch = await prisma.branch.findFirst({ where: { id: branchId, isActive: true }, select: { id: true } })
       if (!branch) return NextResponse.json({ error: 'Active branch not found' }, { status: 404 })
     }
-    if (id === auth.user.id && (update.isActive === false || (update.role !== undefined && update.role !== 'ADMIN'))) {
+    if (id === auth.user.id && (update.isActive === false || (update.role !== undefined && update.role !== existing.role))) {
       return NextResponse.json({ error: 'You cannot deactivate or demote your own account' }, { status: 409 })
     }
 

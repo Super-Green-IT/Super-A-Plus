@@ -50,7 +50,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   })
 
   if (!user?.isActive || user.authVersion !== session.authVersion) return null
-  if (user.role !== 'ADMIN' && (!user.branchId || !user.branch?.isActive)) return null
+  if (user.role !== 'ADMIN' && user.role !== 'DEV' && (!user.branchId || !user.branch?.isActive)) return null
 
   return {
     id: user.id,

@@ -14,7 +14,7 @@ interface AppShellProps {
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname()
   const { user } = useAuth()
-  const devBypass = user?.role === 'DEV' && process.env.NODE_ENV === 'development'
+  const devBypass = user?.role === 'DEV'
   const router = useRouter()
   const [collapsed, setCollapsed] = React.useState(false)
   const [mobileOpen, setMobileOpen] = React.useState(false)
@@ -110,7 +110,7 @@ export function AppShell({ children }: AppShellProps) {
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <p>
                 {devBypass ? (
-                  <><span className="font-semibold">Development access:</span> Maintenance restrictions are bypassed for this DEV account.</>
+                  <><span className="font-semibold">Developer access:</span> Maintenance restrictions are bypassed for this DEV account.</>
                 ) : (
                   <><span className="font-semibold">Temporary maintenance:</span> Only Branch Management and Employee Management are currently available.</>
                 )}

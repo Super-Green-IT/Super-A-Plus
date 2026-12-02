@@ -5,7 +5,7 @@ export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname
   const token = request.cookies.get(AUTH_COOKIE_NAME)?.value
   const user = token ? await decryptSession(token) : null
-  const devBypass = process.env.NODE_ENV === 'development' && user?.role === 'DEV'
+  const devBypass = user?.role === 'DEV'
 
   if (pathname.startsWith('/api/')) {
     if (devBypass) return NextResponse.next()

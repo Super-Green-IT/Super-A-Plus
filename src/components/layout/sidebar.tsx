@@ -23,7 +23,7 @@ interface SidebarProps {
 
 export function Sidebar({ user, collapsed, onToggleCollapse, onCloseMobile, darkMode, onToggleDarkMode, onLogout, loggingOut }: SidebarProps) {
   const pathname = usePathname()
-  const devBypass = user?.role === 'DEV' && process.env.NODE_ENV === 'development'
+  const devBypass = user?.role === 'DEV'
 
   // Filter items based on user's role and permissions
   const filteredNavItems = navItems.filter((item) => {
