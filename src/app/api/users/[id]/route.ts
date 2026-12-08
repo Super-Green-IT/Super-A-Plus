@@ -36,7 +36,7 @@ export async function PATCH(
 
     const existing = await prisma.userProfile.findUnique({
       where: { id },
-      select: { id: true, email: true, role: true, branchId: true, isActive: true },
+      select: { id: true, email: true, role: true, branchId: true, isActive: true, applicationData: true },
     })
     if (!existing) return NextResponse.json({ error: 'User not found' }, { status: 404 })
 
@@ -79,10 +79,13 @@ export async function PATCH(
       let current = existing
       if (changesAdminAccess) {
         await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('super-a-plus:admin-account-guard')::bigint)`
-        current = await tx.userProfile.findUniqueOrThrow({
-          where: { id },
-          select: { id: true, email: true, role: true, branchId: true, isActive: true },
-        })
+      }
+      await tx.$queryRaw`SELECT "id" FROM "user_profiles" WHERE "id" = ${id}::uuid FOR UPDATE`
+      current = await tx.userProfile.findUniqueOrThrow({
+        where: { id },
+        select: { id: true, email: true, role: true, branchId: true, isActive: true, applicationData: true },
+      })
+      if (changesAdminAccess) {
         const removesActiveAdmin = current.role === 'ADMIN' && (update.isActive === false || (update.role !== undefined && update.role !== 'ADMIN'))
         if (removesActiveAdmin) {
           const otherActiveAdmins = await tx.userProfile.count({
@@ -98,6 +101,12 @@ export async function PATCH(
         data,
       })
       if (updateResult.count !== 1) throw new Error('TEAM_MEMBER_NOT_FOUND')
+      const previousApplication = current.applicationData && typeof current.applicationData === 'object' && !Array.isArray(current.applicationData)
+        ? current.applicationData as Record<string, unknown>
+        : {}
+      const applicationFieldsChanged = update.applicationData
+        ? Object.keys(update.applicationData).filter((field) => JSON.stringify(previousApplication[field] ?? null) !== JSON.stringify(update.applicationData?.[field]))
+        : []
       const changed = await tx.userProfile.findUniqueOrThrow({
         where: { id },
         select: { id: true, email: true, fullName: true, role: true, branchId: true, isActive: true, updatedAt: true },
@@ -108,7 +117,7 @@ export async function PATCH(
         tableName: 'user_profiles',
         recordId: id,
         oldValues: { email: current.email, role: current.role, branchId: current.branchId, isActive: current.isActive },
-        newValues: { email: changed.email, role: changed.role, branchId: changed.branchId, isActive: changed.isActive },
+        newValues: { email: changed.email, role: changed.role, branchId: changed.branchId, isActive: changed.isActive, applicationFieldsChanged },
       })
       return changed
     })

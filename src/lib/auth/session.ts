@@ -7,6 +7,9 @@ import { AUTH_COOKIE_NAME, encryptSession, decryptSession } from './jwt'
 export { AUTH_COOKIE_NAME, encryptSession, decryptSession }
 
 export async function createSession(user: SessionUser, expectedAuthVersion: number) {
+  if (user.role === 'DEV' && process.env.NODE_ENV !== 'development') {
+    throw new Error('SESSION_CREATION_REJECTED')
+  }
   const profile = await prisma.userProfile.findUnique({
     where: { id: user.id },
     select: { authVersion: true, isActive: true },
@@ -50,6 +53,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   })
 
   if (!user?.isActive || user.authVersion !== session.authVersion) return null
+  if (user.role === 'DEV' && process.env.NODE_ENV !== 'development') return null
   if (user.role !== 'ADMIN' && user.role !== 'DEV' && (!user.branchId || !user.branch?.isActive)) return null
 
   return {

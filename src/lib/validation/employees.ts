@@ -1,6 +1,11 @@
 import { z } from 'zod'
 
-const dateField = z.string().refine((value) => !value || /^\d{4}-\d{2}-\d{2}$/.test(value), 'Use a valid date')
+const dateField = z.string().refine((value) => {
+  if (!value) return true
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const parsed = new Date(`${value}T00:00:00.000Z`)
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+}, 'Use a valid calendar date')
 const shortText = z.string().trim().max(200)
 const longText = z.string().trim().max(1000)
 

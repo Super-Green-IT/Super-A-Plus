@@ -29,6 +29,7 @@ export async function decryptSession(token: string): Promise<SessionClaims | nul
     })
     const authVersion = payload.authVersion
     if (typeof authVersion !== 'number' || !Number.isInteger(authVersion)) return null
+    if (payload.role === 'DEV' && process.env.NODE_ENV !== 'development') return null
     return {
       id: payload.id as string,
       email: payload.email as string,

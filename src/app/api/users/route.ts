@@ -77,6 +77,9 @@ export async function POST(request: Request) {
     if (!branch) return NextResponse.json({ error: 'Active branch not found' }, { status: 404 })
 
     const passwordHash = await hashPassword(password)
+    const applicationFieldsProvided = Object.entries(parsed.data.applicationData ?? {})
+      .filter(([, value]) => Array.isArray(value) ? value.length > 0 : value.trim().length > 0)
+      .map(([field]) => field)
     const user = await prisma.$transaction(async (tx) => {
       const created = await tx.userProfile.create({
         data: { email: email.toLowerCase(), fullName, role, branchId, passwordHash, applicationData: parsed.data.applicationData },
@@ -87,7 +90,7 @@ export async function POST(request: Request) {
         action: 'USER_CREATED',
         tableName: 'user_profiles',
         recordId: created.id,
-        newValues: { email: created.email, role: created.role, branchId: created.branchId, isActive: created.isActive },
+        newValues: { email: created.email, role: created.role, branchId: created.branchId, isActive: created.isActive, applicationFieldsProvided },
       })
       return created
     })
