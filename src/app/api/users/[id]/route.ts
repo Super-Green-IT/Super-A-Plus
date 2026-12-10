@@ -105,7 +105,9 @@ export async function PATCH(
         ? current.applicationData as Record<string, unknown>
         : {}
       const applicationFieldsChanged = update.applicationData
-        ? Object.keys(update.applicationData).filter((field) => JSON.stringify(previousApplication[field] ?? null) !== JSON.stringify(update.applicationData?.[field]))
+        ? Object.entries(update.applicationData)
+          .filter(([field, value]) => JSON.stringify(previousApplication[field] ?? null) !== JSON.stringify(value))
+          .map(([field]) => field)
         : []
       const changed = await tx.userProfile.findUniqueOrThrow({
         where: { id },
