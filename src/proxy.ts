@@ -5,32 +5,12 @@ export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname
   const token = request.cookies.get(AUTH_COOKIE_NAME)?.value
   const user = token ? await decryptSession(token) : null
-  const devBypass = user?.role === 'DEV'
-
-  if (pathname.startsWith('/api/')) {
-    if (devBypass) return NextResponse.next()
-
-    const isAvailableApi = [
-      '/api/auth',
-      '/api/branches',
-      '/api/centres',
-      '/api/centers',
-      '/api/users',
-    ].some((path) => pathname === path || pathname.startsWith(`${path}/`))
-
-    if (!isAvailableApi) {
-      return NextResponse.json(
-        { error: 'This feature is temporarily under maintenance.' },
-        { status: 503 }
-      )
-    }
-
-    return NextResponse.next()
-  }
+  if (pathname.startsWith('/api/')) return NextResponse.next()
 
   const isAuthPage = pathname === '/login' || pathname.startsWith('/login/')
+  const isPasswordSetupPage = pathname === '/set-password' || pathname.startsWith('/set-password/')
 
-  if (!user && !isAuthPage) {
+  if (!user && !isAuthPage && !isPasswordSetupPage) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     return NextResponse.redirect(url)
@@ -39,19 +19,6 @@ export async function proxy(request: NextRequest) {
   if (user && isAuthPage) {
     const url = request.nextUrl.clone()
     url.pathname = '/settings/branches'
-    return NextResponse.redirect(url)
-  }
-
-  const isAvailablePage = [
-    '/maintenance',
-    '/settings/branches',
-    '/settings/users',
-  ].some((path) => pathname === path || pathname.startsWith(`${path}/`))
-
-  if (user && !devBypass && !isAvailablePage) {
-    const url = request.nextUrl.clone()
-    url.pathname = '/maintenance'
-    url.search = ''
     return NextResponse.redirect(url)
   }
 

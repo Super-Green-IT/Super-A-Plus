@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { Search, UserPlus, UserRound, Pencil, X, Check, ShieldCheck, Eye, EyeOff } from 'lucide-react'
+import { Search, UserPlus, UserRound, Pencil, X, Check, ShieldCheck, Eye, EyeOff, Mail } from 'lucide-react'
 import { useAuth } from '@/components/providers/auth-provider'
 import type { EmployeeApplicationData, EmployeeFamilyMember, EmployeeReferee, EmployeeWorkExperience, Role } from '@/types'
 
@@ -65,6 +65,8 @@ export default function UserManagementPage() {
   const [error, setError] = React.useState('')
   const [loading, setLoading] = React.useState(true)
   const [saving, setSaving] = React.useState(false)
+  const [sendingCredentialsId, setSendingCredentialsId] = React.useState<string | null>(null)
+  const [sentCredentialsId, setSentCredentialsId] = React.useState<string | null>(null)
 
   const canManage = user?.role === 'ADMIN' || user?.role === 'BRANCH_MANAGER' || user?.role === 'DEV'
   const canView = canManage
@@ -204,6 +206,22 @@ export default function UserManagementPage() {
       await loadTeam()
     } catch (statusError) {
       setError(statusError instanceof Error ? statusError.message : 'Unable to update staff status')
+    }
+  }
+
+  const sendCredentials = async (item: StaffUser) => {
+    setSendingCredentialsId(item.id)
+    setSentCredentialsId(null)
+    setError('')
+    try {
+      const response = await fetch(`/api/users/${item.id}/send-credentials`, { method: 'POST' })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Unable to send account setup email')
+      setSentCredentialsId(item.id)
+    } catch (sendError) {
+      setError(sendError instanceof Error ? sendError.message : 'Unable to send account setup email')
+    } finally {
+      setSendingCredentialsId(null)
     }
   }
 
@@ -387,7 +405,7 @@ export default function UserManagementPage() {
                   <td className="px-4 py-3.5"><div className="flex items-center gap-3">{item.photographUrl ? <img src={item.photographUrl} alt="" className="h-9 w-9 rounded-full border border-slate-200 object-cover dark:border-white/10" /> : <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e4ece2] text-sm font-semibold text-[#274b38] dark:bg-emerald-300/10 dark:text-emerald-200"><UserRound className="h-4 w-4" /></span>}<span className="min-w-0"><span className="block font-medium text-slate-900 dark:text-slate-100">{item.fullName}</span><span className="block truncate text-xs text-slate-500 dark:text-slate-400">{item.email}</span></span></div></td>
                   <td className="px-4 py-3.5">{roles.find((entry) => entry.value === item.role)?.label ?? item.role}</td><td className="px-4 py-3.5">{item.branch?.name ?? 'Unassigned'}</td>
                   <td className="px-4 py-3.5"><span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${item.isActive ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-300/10 dark:text-emerald-200' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}><span className={`h-1.5 w-1.5 rounded-full ${item.isActive ? 'bg-emerald-600 dark:bg-emerald-300' : 'bg-slate-400'}`} />{item.isActive ? 'Active' : 'Inactive'}</span></td>
-                  {canManage && <td className="px-4 py-3.5"><div className="flex justify-end gap-2"><button type="button" onClick={() => openEditUser(item)} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/5"><Pencil className="h-3.5 w-3.5" /> Edit</button><button type="button" onClick={() => void toggleActive(item)} className="h-9 rounded-md px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10">{item.isActive ? 'Deactivate' : 'Activate'}</button></div></td>}
+                  {canManage && <td className="px-4 py-3.5"><div className="flex justify-end gap-2"><button type="button" disabled={!item.isActive || sendingCredentialsId === item.id} onClick={() => void sendCredentials(item)} aria-label={`Send password setup link to ${item.fullName}`} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/5"><Mail className="h-3.5 w-3.5" />{sendingCredentialsId === item.id ? 'Sending…' : sentCredentialsId === item.id ? 'Sent' : 'Send credentials'}</button><button type="button" onClick={() => openEditUser(item)} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/5"><Pencil className="h-3.5 w-3.5" /> Edit</button><button type="button" onClick={() => void toggleActive(item)} className="h-9 rounded-md px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10">{item.isActive ? 'Deactivate' : 'Activate'}</button></div></td>}
                 </tr>
               ))}
               {!loading && visibleUsers.length === 0 && <tr><td colSpan={canManage ? 5 : 4} className="px-4 py-12 text-center text-sm text-slate-500 dark:text-slate-400">No employees match your search.</td></tr>}
