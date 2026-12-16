@@ -12,7 +12,7 @@ const userSchema = z.object({
   fullName: z.string().trim().min(2).max(100),
   role: z.enum(['DEV', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'FIELD_OFFICER']),
   branchId: z.string().uuid(),
-  password: z.string().min(12).max(72).refine((value) => Buffer.byteLength(value, 'utf8') <= 72, 'Password must not exceed 72 UTF-8 bytes'),
+  password: z.string().min(6).max(8),
   applicationData: employeeApplicationSchema.optional(),
 }).strict()
 
