@@ -176,7 +176,7 @@ export default function UserManagementPage() {
     if (password) payload.password = password
     if (!editing && !password) {
       setSaving(false)
-      setError('Set an initial password between 6 and 8 characters.')
+      setError('Set an initial password with at least 6 characters.')
       return
     }
     try {
@@ -390,12 +390,12 @@ export default function UserManagementPage() {
                 type={showPassword ? 'text' : 'password'}
                 required={!editing}
                 minLength={6}
-                maxLength={8}
+                maxLength={72}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 className={`${fieldClass} pr-10`}
                 autoComplete="new-password"
-                placeholder={editing ? 'Leave blank to keep current password' : '6–8 characters'}
+                placeholder={editing ? 'Leave blank to keep current password' : 'At least 6 characters'}
               />
               <button
                 type="button"

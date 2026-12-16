@@ -8,7 +8,7 @@ import { readJson } from '@/lib/http/json'
 
 const schema = z.object({
   currentPassword: z.string().min(1).max(72),
-  newPassword: z.string().min(6).max(8),
+  newPassword: z.string().min(6).max(72).refine((value) => Buffer.byteLength(value, 'utf8') <= 72, 'Password must not exceed 72 UTF-8 bytes'),
 }).strict()
 
 export async function POST(request: Request) {

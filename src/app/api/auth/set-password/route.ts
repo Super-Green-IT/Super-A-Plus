@@ -5,7 +5,7 @@ import { hashPassword } from '@/lib/auth/password'
 import { verifyCredentialSetupToken } from '@/lib/auth/credential-token'
 import { readJson } from '@/lib/http/json'
 
-const schema = z.object({ token: z.string().min(1), password: z.string().min(6).max(8) }).strict()
+const schema = z.object({ token: z.string().min(1), password: z.string().min(6).max(72).refine((value) => Buffer.byteLength(value, 'utf8') <= 72, 'Password must not exceed 72 UTF-8 bytes') }).strict()
 
 export async function POST(request: Request) {
   const body = await readJson(request)
