@@ -389,13 +389,13 @@ export default function UserManagementPage() {
                 id="user-password-input"
                 type={showPassword ? 'text' : 'password'}
                 required={!editing}
-                minLength={12}
-                maxLength={72}
+                minLength={editing ? 6 : 12}
+                maxLength={editing ? 8 : 72}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 className={`${fieldClass} pr-10`}
                 autoComplete="new-password"
-                placeholder={editing ? 'Leave blank to keep current password' : 'At least 12 characters'}
+                placeholder={editing ? 'Leave blank to keep current password; reset needs 6–8 characters' : 'At least 12 characters'}
               />
               <button
                 type="button"

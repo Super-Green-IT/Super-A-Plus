@@ -28,7 +28,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
 
   let temporaryPasswordHash = ''
   try {
-    const temporaryPassword = randomBytes(8).toString('base64url').slice(0, 10)
+    const temporaryPassword = randomBytes(6).toString('base64url')
     temporaryPasswordHash = await hashPassword(temporaryPassword)
     const changed = await prisma.userProfile.updateMany({
       where: { id: employee.id, email: employee.email, authVersion: employee.authVersion, isActive: true },

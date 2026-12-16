@@ -13,7 +13,7 @@ const userUpdateSchema = z.object({
   role: z.enum(['DEV', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'FIELD_OFFICER']).optional(),
   branchId: z.string().uuid().nullable().optional(),
   isActive: z.boolean().optional(),
-  password: z.string().min(12).max(72).refine((value) => Buffer.byteLength(value, 'utf8') <= 72, 'Password must not exceed 72 UTF-8 bytes').optional(),
+  password: z.string().min(6).max(8).optional(),
   applicationData: employeeApplicationSchema.optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, 'Provide at least one field to update')
 
