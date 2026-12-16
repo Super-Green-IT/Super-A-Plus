@@ -13,6 +13,7 @@ import {
   Clock3,
   LogOut,
   ChevronDown,
+  KeyRound,
 } from 'lucide-react'
 import { StatusBadge } from '@/components/ui/status-badge'
 import type { SessionUser } from '@/types'
@@ -36,6 +37,14 @@ export function Topbar({ user, onOpenMobileMenu, onLogout, loggingOut }: TopbarP
   const mounted = React.useSyncExternalStore(() => () => {}, () => true, () => false)
   const [notificationsOpen, setNotificationsOpen] = React.useState(false)
   const [profileOpen, setProfileOpen] = React.useState(false)
+  const [passwordDialogOpen, setPasswordDialogOpen] = React.useState(false)
+  const [currentPassword, setCurrentPassword] = React.useState('')
+  const [newPassword, setNewPassword] = React.useState('')
+  const [confirmPassword, setConfirmPassword] = React.useState('')
+  const [passwordError, setPasswordError] = React.useState('')
+  const [passwordChanged, setPasswordChanged] = React.useState(false)
+  const [passwordChangeRequiresLogin, setPasswordChangeRequiresLogin] = React.useState(false)
+  const [savingPassword, setSavingPassword] = React.useState(false)
   const [notifications, setNotifications] = React.useState<NotificationsData>({
     pendingLoans: { count: 0, members: [] },
     overdueAccounts: { count: 0, members: [] },
@@ -78,7 +87,7 @@ export function Topbar({ user, onOpenMobileMenu, onLogout, loggingOut }: TopbarP
   }, [])
 
   React.useEffect(() => {
-    if (!notificationsOpen && !profileOpen) return
+    if (!notificationsOpen && !profileOpen && !passwordDialogOpen) return
     const closeOnOutsideClick = (event: MouseEvent) => {
       if (!notificationRef.current?.contains(event.target as Node)) setNotificationsOpen(false)
       if (!profileRef.current?.contains(event.target as Node)) setProfileOpen(false)
@@ -87,6 +96,7 @@ export function Topbar({ user, onOpenMobileMenu, onLogout, loggingOut }: TopbarP
       if (event.key === 'Escape') {
         setNotificationsOpen(false)
         setProfileOpen(false)
+        setPasswordDialogOpen(false)
       }
     }
     document.addEventListener('click', closeOnOutsideClick)
@@ -95,9 +105,37 @@ export function Topbar({ user, onOpenMobileMenu, onLogout, loggingOut }: TopbarP
       document.removeEventListener('click', closeOnOutsideClick)
       document.removeEventListener('keydown', closeOnEscape)
     }
-  }, [notificationsOpen, profileOpen])
+  }, [notificationsOpen, profileOpen, passwordDialogOpen])
 
   const notificationCount = notifications.pendingLoans.count + notifications.overdueAccounts.count
+
+  const changePassword = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setPasswordError('')
+    if (newPassword !== confirmPassword) {
+      setPasswordError('The new passwords do not match.')
+      return
+    }
+    setSavingPassword(true)
+    try {
+      const response = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Unable to change password')
+      setPasswordChanged(true)
+      setPasswordChangeRequiresLogin(Boolean(data.requiresLogin))
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+    } catch (error) {
+      setPasswordError(error instanceof Error ? error.message : 'Unable to change password')
+    } finally {
+      setSavingPassword(false)
+    }
+  }
 
   // Derive breadcrumb path segment
   const pathSegments = pathname.split('/').filter(Boolean)
@@ -220,6 +258,14 @@ export function Topbar({ user, onOpenMobileMenu, onLogout, loggingOut }: TopbarP
                 <button
                   type="button"
                   role="menuitem"
+                  onClick={() => { setProfileOpen(false); setPasswordDialogOpen(true); setPasswordChanged(false); setPasswordChangeRequiresLogin(false); setPasswordError('') }}
+                  className="flex h-10 w-full items-center gap-2.5 px-4 text-sm text-slate-700 transition-colors hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none dark:text-slate-200 dark:hover:bg-white/5 dark:focus-visible:bg-white/5"
+                >
+                  <KeyRound className="h-4 w-4" /> Change password
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
                   disabled={loggingOut}
                   onClick={() => { setProfileOpen(false); void onLogout() }}
                   className="flex h-10 w-full items-center gap-2.5 px-4 text-sm text-slate-700 transition-colors hover:bg-slate-50 hover:text-rose-700 focus-visible:bg-slate-50 focus-visible:outline-none disabled:cursor-wait disabled:opacity-60 dark:text-slate-200 dark:hover:bg-white/5 dark:hover:text-rose-300 dark:focus-visible:bg-white/5"
@@ -233,6 +279,25 @@ export function Topbar({ user, onOpenMobileMenu, onLogout, loggingOut }: TopbarP
         ) : (
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-800 text-slate-400">
             <User className="h-4 w-4" />
+          </div>
+        )}
+
+        {passwordDialogOpen && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 px-4 py-8" onMouseDown={(event) => { if (event.target === event.currentTarget) setPasswordDialogOpen(false) }}>
+            <section role="dialog" aria-modal="true" aria-labelledby="change-password-title" className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 text-slate-800 shadow-xl dark:border-white/10 dark:bg-[#24332a] dark:text-slate-100">
+              <h2 id="change-password-title" className="text-lg font-semibold">Change password</h2>
+              {passwordChanged ? (
+                <><p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{passwordChangeRequiresLogin ? 'Your password has been changed. Sign in again to continue.' : 'Your password has been changed. Other sessions have been signed out.'}</p><button type="button" onClick={() => { setPasswordDialogOpen(false); if (passwordChangeRequiresLogin) void onLogout() }} className="mt-5 min-h-10 w-full rounded-md bg-[#274b38] px-4 text-sm font-medium text-white">{passwordChangeRequiresLogin ? 'Sign in again' : 'Done'}</button></>
+              ) : (
+                <form onSubmit={changePassword} className="mt-4 space-y-4">
+                  {passwordError && <p role="alert" className="border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-300/20 dark:bg-rose-300/10 dark:text-rose-100">{passwordError}</p>}
+                  <label className="block text-sm font-medium">Current password<input required type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} className="mt-1.5 min-h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-800 dark:border-white/15 dark:bg-[#1b2820] dark:text-slate-100" /></label>
+                  <label className="block text-sm font-medium">New password<input required minLength={12} maxLength={72} type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className="mt-1.5 min-h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-800 dark:border-white/15 dark:bg-[#1b2820] dark:text-slate-100" /></label>
+                  <label className="block text-sm font-medium">Confirm new password<input required minLength={12} maxLength={72} type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className="mt-1.5 min-h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-800 dark:border-white/15 dark:bg-[#1b2820] dark:text-slate-100" /></label>
+                  <div className="flex justify-end gap-2"><button type="button" onClick={() => setPasswordDialogOpen(false)} className="min-h-10 rounded-md border border-slate-300 px-4 text-sm dark:border-white/15">Cancel</button><button type="submit" disabled={savingPassword} className="min-h-10 rounded-md bg-[#274b38] px-4 text-sm font-medium text-white disabled:opacity-60">{savingPassword ? 'Saving…' : 'Change password'}</button></div>
+                </form>
+              )}
+            </section>
           </div>
         )}
 

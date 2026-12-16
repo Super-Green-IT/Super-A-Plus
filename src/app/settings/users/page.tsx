@@ -44,6 +44,17 @@ const emptyExperience = (): EmployeeWorkExperience => ({ period: '', employer: '
 const emptyFamilyMember = (): EmployeeFamilyMember => ({ name: '', nicNo: '', relation: '', contactNo: '' })
 const emptyReferee = (): EmployeeReferee => ({ name: '', address: '', telephone: '' })
 type ApplicationTextField = { [Field in keyof EmployeeApplicationData]: EmployeeApplicationData[Field] extends string ? Field : never }[keyof EmployeeApplicationData]
+const employeeTabs = [
+  { id: 'account', label: 'Employee account' },
+  { id: 'application', label: 'Application & personal' },
+  { id: 'experience', label: 'Work experience' },
+  { id: 'family', label: 'Family details' },
+  { id: 'other', label: 'Other information' },
+  { id: 'referees', label: 'Referees' },
+  { id: 'emergency', label: 'Emergency contact' },
+  { id: 'office', label: 'Office use' },
+] as const
+type EmployeeTabId = (typeof employeeTabs)[number]['id']
 
 export default function UserManagementPage() {
   const { user, loading: authLoading } = useAuth()
@@ -53,6 +64,8 @@ export default function UserManagementPage() {
   const [roleFilter, setRoleFilter] = React.useState('ALL')
   const [editing, setEditing] = React.useState<StaffUser | null>(null)
   const [formOpen, setFormOpen] = React.useState(false)
+  const [activeTab, setActiveTab] = React.useState<EmployeeTabId>('account')
+  const formDialogRef = React.useRef<HTMLDialogElement>(null)
   const [name, setName] = React.useState('')
   const [email, setEmail] = React.useState('')
   const [role, setRole] = React.useState<Role>('FIELD_OFFICER')
@@ -95,6 +108,11 @@ export default function UserManagementPage() {
     if (!authLoading && canView) void loadTeam()
   }, [authLoading, canView, loadTeam])
 
+  React.useEffect(() => {
+    const dialog = formDialogRef.current
+    if (formOpen && dialog && !dialog.open) dialog.showModal()
+  }, [formOpen])
+
   if (authLoading) return <div aria-label="Loading team" className="h-40 animate-pulse border-y border-slate-200 dark:border-white/10" />
   if (!canView) {
     return <div className="border-y border-slate-200 bg-white p-8 text-center dark:border-white/10 dark:bg-[#202d25]">
@@ -121,6 +139,7 @@ export default function UserManagementPage() {
     setPhotographPreview('')
     setShowPassword(false)
     setError('')
+    setActiveTab('account')
     setFormOpen(true)
   }
 
@@ -143,6 +162,7 @@ export default function UserManagementPage() {
     setPhotographPreview(item.photographUrl ?? '')
     setShowPassword(false)
     setError('')
+    setActiveTab('account')
     setFormOpen(true)
   }
 
@@ -237,14 +257,27 @@ export default function UserManagementPage() {
         </button>}
       </header>
 
-      {error && <p role="alert" className="border-y border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-300/20 dark:bg-rose-300/10 dark:text-rose-100">{error}</p>}
+      {error && !formOpen && <p role="alert" className="border-y border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-300/20 dark:bg-rose-300/10 dark:text-rose-100">{error}</p>}
 
-      {canManage && formOpen && <form onSubmit={saveUser} className="border-y border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#202d25]">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">{editing ? 'Edit employee' : 'Add employee'}</h2>
-          <button type="button" onClick={() => setFormOpen(false)} aria-label="Close form" className="rounded p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-white/10"><X className="h-4 w-4" /></button>
+      {canManage && formOpen && <dialog ref={formDialogRef} onClose={() => setFormOpen(false)} onClick={(event) => { if (event.target === event.currentTarget) formDialogRef.current?.close() }} className="m-auto max-h-[92dvh] w-[calc(100%-2rem)] max-w-6xl overflow-hidden rounded-lg border border-slate-200 bg-white p-0 text-slate-800 shadow-xl backdrop:bg-black/50 dark:border-white/10 dark:bg-[#202d25] dark:text-slate-100">
+      <form onSubmit={saveUser} className="flex max-h-[92dvh] flex-col">
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-white/10 sm:px-7">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{editing ? 'Edit employee' : 'Add employee'}</h2>
+          <button type="button" onClick={() => formDialogRef.current?.close()} aria-label="Close form" className="flex h-10 w-10 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:text-slate-400 dark:hover:bg-white/10"><X className="h-4 w-4" /></button>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {error && <p role="alert" className="mx-5 mt-4 border-y border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-300/20 dark:bg-rose-300/10 dark:text-rose-100 sm:mx-7">{error}</p>}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-7">
+        <div role="tablist" aria-label="Employee details sections" className="mb-5 flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-white/10">
+          {employeeTabs.map((tab, index) => <button key={tab.id} type="button" id={`employee-tab-${tab.id}`} role="tab" aria-selected={activeTab === tab.id} aria-controls="employee-tab-panel" tabIndex={activeTab === tab.id ? 0 : -1} onClick={() => setActiveTab(tab.id)} onKeyDown={(event) => {
+            if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return
+            event.preventDefault()
+            const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? employeeTabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + employeeTabs.length) % employeeTabs.length
+            setActiveTab(employeeTabs[nextIndex].id)
+            document.getElementById(`employee-tab-${employeeTabs[nextIndex].id}`)?.focus()
+          }} className={`min-h-11 shrink-0 border-b-2 px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-700 ${activeTab === tab.id ? 'border-[#274b38] text-[#274b38] dark:border-emerald-300 dark:text-emerald-200' : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100'}`}>{tab.label}</button>)}
+        </div>
+        <div id="employee-tab-panel" role="tabpanel" aria-labelledby={`employee-tab-${activeTab}`} tabIndex={0}>
+        {activeTab === 'account' && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Full name<input required value={name} onChange={(event) => setName(event.target.value)} className={fieldClass} autoComplete="name" /></label>
           <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Email address<input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} className={fieldClass} autoComplete="email" /></label>
           <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Role<select value={role} onChange={(event) => setRole(event.target.value as Role)} className={fieldClass}>{availableRoles.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
@@ -253,11 +286,10 @@ export default function UserManagementPage() {
             {photographPreview ? <img src={photographPreview} alt="Employee photograph preview" className="h-16 w-16 rounded-md border border-slate-200 object-cover dark:border-white/15" /> : <span className="flex h-16 w-16 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-slate-500 dark:border-white/15 dark:bg-white/5"><UserRound className="h-6 w-6" /></span>}
             <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Photograph (JPEG, PNG, WebP; up to 5 MB)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setPhotograph(event.target.files?.[0])} className="block max-w-full text-xs file:mr-3 file:min-h-10 file:rounded-md file:border-0 file:bg-emerald-800 file:px-3 file:font-medium file:text-white" /></label>
           </div>
-        </div>
+        </div>}
 
         <div className="mt-5 space-y-2">
-          <details open className="border-y border-slate-200 dark:border-white/10">
-            <summary className="cursor-pointer px-1 py-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Application and personal details</summary>
+          {activeTab === 'application' && <section className="space-y-4">
             <div className="grid gap-4 border-t border-slate-200 py-4 sm:grid-cols-2 lg:grid-cols-3 dark:border-white/10">
               <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Application type<select value={applicationData.applicationType} onChange={(event) => updateApplicationField('applicationType', event.target.value as EmployeeApplicationData['applicationType'])} className={fieldClass}><option value="">Select</option><option value="NEW_REQUIREMENT">New Requirement</option><option value="REJOIN">Re-Join</option></select></label>
               <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Join date<input type="date" value={applicationData.joinDate} onChange={(event) => updateApplicationField('joinDate', event.target.value)} className={fieldClass} /></label>
@@ -273,10 +305,9 @@ export default function UserManagementPage() {
               <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">Account number (not a join account)<input value={applicationData.accountNo} onChange={(event) => updateApplicationField('accountNo', event.target.value)} className={fieldClass} /></label>
               <label className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 sm:col-span-2 lg:col-span-3">Education qualification (O/L, A/L, etc.)<textarea value={applicationData.educationQualification} onChange={(event) => updateApplicationField('educationQualification', event.target.value)} rows={2} className={`${fieldClass} h-auto py-2`} /></label>
             </div>
-          </details>
+          </section>}
 
-          <details className="border-y border-slate-200 dark:border-white/10">
-            <summary className="cursor-pointer px-1 py-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Work experience</summary>
+          {activeTab === 'experience' && <section className="space-y-4">
             <div className="space-y-3 border-t border-slate-200 py-4 dark:border-white/10">
               {applicationData.workExperience.map((experience, index) => <div key={index} className="grid gap-3 rounded-md bg-slate-50 p-3 sm:grid-cols-2 lg:grid-cols-4 dark:bg-white/5">
                 <label className="space-y-1 text-xs font-medium">Period<input value={experience.period} onChange={(event) => setApplicationData((current) => ({ ...current, workExperience: current.workExperience.map((row, rowIndex) => rowIndex === index ? { ...row, period: event.target.value } : row) }))} className={fieldClass} /></label>
@@ -287,10 +318,9 @@ export default function UserManagementPage() {
               </div>)}
               <button type="button" disabled={applicationData.workExperience.length >= 10} onClick={() => setApplicationData((current) => ({ ...current, workExperience: [...current.workExperience, emptyExperience()] }))} className="min-h-10 rounded-md border border-slate-300 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/5">Add work experience</button>
             </div>
-          </details>
+          </section>}
 
-          <details className="border-y border-slate-200 dark:border-white/10">
-            <summary className="cursor-pointer px-1 py-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Family details</summary>
+          {activeTab === 'family' && <section className="space-y-4">
             <div className="space-y-3 border-t border-slate-200 py-4 dark:border-white/10">
               {applicationData.familyDetails.map((member, index) => <div key={index} className="grid gap-3 rounded-md bg-slate-50 p-3 sm:grid-cols-2 lg:grid-cols-4 dark:bg-white/5">
                 <label className="space-y-1 text-xs font-medium">Name<input value={member.name} onChange={(event) => setApplicationData((current) => ({ ...current, familyDetails: current.familyDetails.map((row, rowIndex) => rowIndex === index ? { ...row, name: event.target.value } : row) }))} className={fieldClass} /></label>
@@ -301,20 +331,18 @@ export default function UserManagementPage() {
               </div>)}
               <button type="button" disabled={applicationData.familyDetails.length >= 20} onClick={() => setApplicationData((current) => ({ ...current, familyDetails: [...current.familyDetails, emptyFamilyMember()] }))} className="min-h-10 rounded-md border border-slate-300 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/5">Add family member</button>
             </div>
-          </details>
+          </section>}
 
-          <details className="border-y border-slate-200 dark:border-white/10">
-            <summary className="cursor-pointer px-1 py-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Other information</summary>
+          {activeTab === 'other' && <section className="space-y-4">
             <div className="grid gap-4 border-t border-slate-200 py-4 sm:grid-cols-2 dark:border-white/10">
               <label className="space-y-1.5 text-xs font-medium">Convicted of a criminal offence in a court?<select value={applicationData.criminalConviction} onChange={(event) => updateApplicationField('criminalConviction', event.target.value as EmployeeApplicationData['criminalConviction'])} className={fieldClass}><option value="">Select</option><option value="YES">Yes</option><option value="NO">No</option></select></label>
               <label className="space-y-1.5 text-xs font-medium">Details<textarea value={applicationData.criminalConvictionDetails} onChange={(event) => updateApplicationField('criminalConvictionDetails', event.target.value)} rows={2} className={`${fieldClass} h-auto py-2`} /></label>
               <label className="space-y-1.5 text-xs font-medium">Any kind of threat on your life?<select value={applicationData.lifeThreat} onChange={(event) => updateApplicationField('lifeThreat', event.target.value as EmployeeApplicationData['lifeThreat'])} className={fieldClass}><option value="">Select</option><option value="YES">Yes</option><option value="NO">No</option></select></label>
               <label className="space-y-1.5 text-xs font-medium">Details<textarea value={applicationData.lifeThreatDetails} onChange={(event) => updateApplicationField('lifeThreatDetails', event.target.value)} rows={2} className={`${fieldClass} h-auto py-2`} /></label>
             </div>
-          </details>
+          </section>}
 
-          <details className="border-y border-slate-200 dark:border-white/10">
-            <summary className="cursor-pointer px-1 py-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Non-related referees</summary>
+          {activeTab === 'referees' && <section className="space-y-4">
             <div className="grid gap-4 border-t border-slate-200 py-4 md:grid-cols-2 dark:border-white/10">
               {applicationData.referees.map((referee, index) => <div key={index} className="space-y-3 rounded-md bg-slate-50 p-3 dark:bg-white/5">
                 <h4 className="text-sm font-medium text-slate-800 dark:text-slate-100">Referee {index + 1}</h4>
@@ -323,10 +351,9 @@ export default function UserManagementPage() {
                 <label className="block space-y-1 text-xs font-medium">Telephone number<input type="tel" value={referee.telephone} onChange={(event) => setApplicationData((current) => ({ ...current, referees: current.referees.map((row, rowIndex) => rowIndex === index ? { ...row, telephone: event.target.value } : row) }))} className={fieldClass} /></label>
               </div>)}
             </div>
-          </details>
+          </section>}
 
-          <details className="border-y border-slate-200 dark:border-white/10">
-            <summary className="cursor-pointer px-1 py-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Emergency contact and declaration</summary>
+          {activeTab === 'emergency' && <section className="space-y-4">
             <div className="grid gap-4 border-t border-slate-200 py-4 sm:grid-cols-2 lg:grid-cols-3 dark:border-white/10">
               <label className="space-y-1.5 text-xs font-medium">Emergency contact full name<input value={applicationData.emergencyContactName} onChange={(event) => updateApplicationField('emergencyContactName', event.target.value)} className={fieldClass} /></label>
               <label className="space-y-1.5 text-xs font-medium">Relationship<input value={applicationData.emergencyContactRelationship} onChange={(event) => updateApplicationField('emergencyContactRelationship', event.target.value)} className={fieldClass} /></label>
@@ -336,10 +363,9 @@ export default function UserManagementPage() {
               <label className="space-y-1.5 text-xs font-medium">Applicant signature (type full name)<input value={applicationData.applicantSignature} onChange={(event) => updateApplicationField('applicantSignature', event.target.value)} className={fieldClass} /></label>
               <label className="space-y-1.5 text-xs font-medium">Signature date<input type="date" value={applicationData.signatureDate} onChange={(event) => updateApplicationField('signatureDate', event.target.value)} className={fieldClass} /></label>
             </div>
-          </details>
+          </section>}
 
-          <details className="border-y border-slate-200 dark:border-white/10">
-            <summary className="cursor-pointer px-1 py-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Office use only</summary>
+          {activeTab === 'office' && <section className="space-y-4">
             <div className="grid gap-4 border-t border-slate-200 py-4 sm:grid-cols-2 lg:grid-cols-3 dark:border-white/10">
               <label className="space-y-1.5 text-xs font-medium">Reporting order<input value={applicationData.reportingOrder} onChange={(event) => updateApplicationField('reportingOrder', event.target.value)} className={fieldClass} placeholder="COO, GM, AGM, ZM, RM, BM, TL" /></label>
               <label className="space-y-1.5 text-xs font-medium">Reporting code<input value={applicationData.reportingCode} onChange={(event) => updateApplicationField('reportingCode', event.target.value)} className={fieldClass} /></label>
@@ -351,10 +377,10 @@ export default function UserManagementPage() {
               <label className="space-y-1.5 text-xs font-medium">GM / AGM signature / seal<input value={applicationData.generalManagerSignSeal} onChange={(event) => updateApplicationField('generalManagerSignSeal', event.target.value)} className={fieldClass} /></label>
               <label className="space-y-1.5 text-xs font-medium sm:col-span-2 lg:col-span-3">HR Manager notes<textarea value={applicationData.hrManagerNotes} onChange={(event) => updateApplicationField('hrManagerNotes', event.target.value)} rows={3} className={`${fieldClass} h-auto py-2`} /></label>
             </div>
-          </details>
+          </section>}
         </div>
 
-          <div className="mt-5 max-w-md space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
+          {activeTab === 'account' && <div className="mt-5 max-w-md space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
             <label htmlFor="user-password-input" className="block">
               {editing ? 'Reset password (optional)' : 'Initial password'}
             </label>
@@ -384,12 +410,14 @@ export default function UserManagementPage() {
                 )}
               </button>
             </div>
-          </div>
-        <div className="mt-5 flex justify-end gap-2">
-          <button type="button" onClick={() => setFormOpen(false)} className="min-h-10 rounded-md border border-slate-300 px-4 text-sm text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/5">Cancel</button>
-          <button type="submit" disabled={saving} className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#274b38] px-4 text-sm font-medium text-white hover:bg-[#396349] disabled:opacity-60"><Check className="h-4 w-4" />{saving ? 'Saving…' : editing ? 'Save changes' : 'Add employee'}</button>
+          </div>}
         </div>
-      </form>}
+        </div>
+        <div className="flex justify-end gap-2 border-t border-slate-200 px-5 py-4 dark:border-white/10 sm:px-7">
+          <button type="button" onClick={() => formDialogRef.current?.close()} className="min-h-11 rounded-md border border-slate-300 px-4 text-sm text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/5">Cancel</button>
+          <button type="submit" disabled={saving} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[#274b38] px-4 text-sm font-medium text-white hover:bg-[#396349] disabled:opacity-60"><Check className="h-4 w-4" />{saving ? 'Saving…' : editing ? 'Save changes' : 'Add employee'}</button>
+        </div>
+      </form></dialog>}
 
       <section className="overflow-hidden border-y border-slate-200 bg-white dark:border-white/10 dark:bg-[#202d25]">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/10">
